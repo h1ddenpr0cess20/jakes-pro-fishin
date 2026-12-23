@@ -1,0 +1,19 @@
+{
+  "name": "jakes-pro-fishin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A bass fishing game drawn in colored pencil, about a guy who owns a whistle.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "madness-engine": "github:h1ddenpr0cess20/madness-engine#ca61a8af4e76e522ac70a87bd22e27571d07d45b"
+  },
+  "devDependencies": {
+    "vite": "^7.0.0"
+  }
+}
