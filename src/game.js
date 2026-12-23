@@ -316,6 +316,8 @@ export async function createGame({ world, skipper, camera, input, hud, sound, sa
       // The lure, and the line to it.
       const lure = skipper.lure, L = g.lure, out = ['fly', 'work', 'fight'].includes(state) && (g.mode === 'fish' || g.mode === 'fight'), tip = skipper.tip(), far = Math.hypot(L.x - tip.x, L.z - tip.z);
       slackness = toward(slackness, state === 'fight' ? clamp(0.5 - F.tension) * 0.8 : state === 'fly' ? 0.6 : wind > 0.4 ? 0.10 : clamp(far * 0.05, 0.1, 1.1), 5, dt);
+      // (Seen only while it is out: the tackle shop holds it up to look at, after this, and it must not be left hanging there.)
+      lure.group.visible = out && state !== 'fight';
       if (out && state !== 'fight') {
         g.dip = Math.max(0, (g.dip ?? 0) - dt);
         const bob = lure.spec.kind === 'top' || lure.spec.kind === 'bait' ? water.level(L.x, L.z, g.time) + 0.02 : 0, sink = lure.kind === 'bobber' ? (look?.state === 'take' ? -0.35 : -g.dip * 0.4) : 0;
