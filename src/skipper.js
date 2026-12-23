@@ -15,7 +15,7 @@ export async function createSkipper(world, save) {
   const { GFX, scene, sketch, water } = world, v = new GFX.Vector3(), q = new GFX.Matrix4();
   const jake = createShonen(GFX, { drawing: 'pencil' });
   jake.setDrawing('pencil', { pixelRatio: world.ratio });
-  let roofs = { meshes: [], box: null }, boat = null, rod = null, angling = null, lure = null, holding = null, wake = 0;
+  let roofs = { meshes: [], box: null }, boat = null, rod = null, angling = null, lure = null, holding = null, wake = 0, knob = null;
   const lineMaterial = new GFX.MeshBasicMaterial({ name: 'line', color: new GFX.Color('#fbf6dc') }), line = createStrand(GFX, lineMaterial, { points: 34, radius: 0.0011, fine: 0.00065 });
   scene.add(line.mesh);
   line.mesh.visible = false;
@@ -36,10 +36,34 @@ export async function createSkipper(world, save) {
     if (was) boat.place(was.x, was.z, was.heading);
     s.spot = 0;
     roofs = roofsOf(boat);
+    knob = knobOf(boat);
     water.hull(shapeOf(boat));
     // (Jake is drawn by his own pencil: the boat's is put on it without him.)
     boat.group.remove(jake.group); sketch.add(boat.group, { ink: 1.7 }); boat.group.add(jake.group);
     return boat;
+  }
+  /** The knob on a boat's throttle (its middle, from where the lever turns, and how thick it is), or null. */
+  function knobOf(b) {
+    const o = b.joints.throttle?.children.find((m) => m.material.name === 'boat black');
+    if (!o) return null;
+    o.geometry.computeBoundingBox();
+    const { min, max } = o.geometry.boundingBox;
+    return { at: [(min.x + max.x) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2], radius: (max.y - min.y) / 2 };
+  }
+  /** Where the throttle's knob is now, in the boat, however far the lever is pushed. */
+  const knobAt = () => { const { throttle } = boat.info.helm; return v.set(...knob.at).applyEuler(boat.joints.throttle.rotation).toArray().map((w, i) => w + throttle[i]); };
+  /** Sits him at the wheel (atHelm), his throttle hand closed round a knob `radius` thick, square to the lever. */
+  function steerBy(helm, radius) {
+    atHelm({ skeleton: jake.skeleton, pose(p) {
+      const S = helm.throttle && (helm.throttle[0] > 0 ? 'L' : 'R');
+      if (S) {
+        Object.assign(p.grips[S], { along: [S === 'R' ? 1 : -1, 0, 0], radius });
+        // (He leans after the lever as it goes from him, or his arm is not long enough; his head stays up.)
+        const { spine, chest, head } = p.turns, after = 0.35 * Math.max(0, boat.state.throttle);
+        spine[0] += after * 0.6; chest[0] += after * 0.4; head[0] -= after * 0.8;
+      }
+      jake.pose(p);
+    } }, helm);
   }
   /** What is over a boat's deck (a T-top, a bimini, and what is on them), and the box it is all in. */
   function roofsOf(b) {
@@ -48,26 +72,28 @@ export async function createSkipper(world, save) {
     b.group.traverse((o) => { if (!o.isMesh || !/^(t-top|bimini|rod holders|hardware|nav white)$/.test(o.name)) return; o.geometry.computeBoundingBox(); const own = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld).applyMatrix4(q); if (own.max.y > 1.8) { meshes.push(o); box.union(own); } });
     return { meshes, box };
   }
-  /** Half how wide a boat's hull is at the waterline, at 16 places from its stern to its bow: where there is no water. */
+  /** Half how wide a boat's hull is, at so many places from its stern to its bow (`along`) and heights from `low` to `high` (`up`): where there is no water. */
   function shapeOf(b) {
-    const N = 16, half = b.info.length / 2, wide = new Array(N).fill(0), P = [new GFX.Vector3(), new GFX.Vector3(), new GFX.Vector3()];
-    if (b.info.helm.floor > 0.2) return { half, wide };
+    const along = 48, up = 40, half = b.info.length / 2, low = -0.5, high = 1.1, wide = new Float32Array(along * up), P = [new GFX.Vector3(), new GFX.Vector3(), new GFX.Vector3()];
     b.group.updateMatrixWorld(true); q.copy(b.group.matrixWorld).invert();
     b.group.traverse((o) => {
       if (!o.isMesh || !/^hull/.test(o.name)) return;
       const { position } = o.geometry.attributes, index = o.geometry.index?.array, n = index?.length ?? position.count;
       for (let i = 0; i < n; i += 3) {
         P.forEach((p, k) => { const j = index ? index[i + k] : i + k; p.set(position.getX(j), position.getY(j), position.getZ(j)).applyMatrix4(o.matrixWorld).applyMatrix4(q); });
-        for (let k = 0; k < 3; k++) {
-          const a = P[k], c = P[(k + 1) % 3]; if ((a.y > 0.01) === (c.y > 0.01)) continue;
-          const t = (0.01 - a.y) / (c.y - a.y), x = Math.abs(lerp(a.x, c.x, t)), at = (lerp(a.z, c.z, t) + half) / (2 * half) * (N - 1), i0 = Math.round(at);
-          if (i0 >= 0 && i0 < N) wide[i0] = Math.max(wide[i0], x);
+        for (let r = 0; r < up; r++) {
+          // Where this triangle is cut at this height: a line from one of its edges to another.
+          const y = lerp(low, high, r / (up - 1)), cut = [];
+          for (let k = 0; k < 3; k++) { const a = P[k], c = P[(k + 1) % 3]; if ((a.y > y) !== (c.y > y)) { const t = (y - a.y) / (c.y - a.y); cut.push([(lerp(a.z, c.z, t) + half) / (2 * half) * (along - 1), Math.abs(lerp(a.x, c.x, t))]); } }
+          if (cut.length < 2) continue;
+          const [[z0, x0], [z1, x1]] = cut[0][0] < cut[1][0] ? cut : [cut[1], cut[0]];
+          for (let i = Math.max(0, Math.ceil(z0 - 0.01)); i <= Math.min(along - 1, z1 + 0.01); i++) wide[r * along + i] = Math.max(wide[r * along + i], z1 - z0 < 1e-6 ? Math.max(x0, x1) : lerp(x0, x1, clamp((i - z0) / (z1 - z0))));
         }
       }
     });
-    // (A place no edge crossed the water near, between two that some did.)
-    for (let i = 1; i < N - 1; i++) if (!wide[i]) wide[i] = Math.min(wide[i - 1], wide.slice(i + 1).find((w) => w) ?? 0);
-    return { half, wide };
+    // (Over its sides it is as wide as they are at the top: a wave that high does not come in either.)
+    for (let r = 1; r < up; r++) for (let i = 0; i < along; i++) wide[r * along + i] ||= wide[(r - 1) * along + i];
+    return { along, up, half, low, high, wide };
   }
   const redraw = () => { boat.group.remove(jake.group); const out = lines.map((t) => t.group); for (const g of out) boat.group.remove(g); sketch.refresh(boat.group); for (const g of out) boat.group.add(g); boat.group.add(jake.group); };
   function string(design = save.data.rig.rod) {
@@ -196,7 +222,7 @@ export async function createSkipper(world, save) {
         const common = { time, steer, lean: clamp(speed / 16), seat: stand ? null : seat[1] - floor + bounce, look: null };
         // (A hand on a shaft `o`, `x` along it, its thumb toward `side` of it.)
         const held = (o, x, side) => { const at = v.set(x, 0, 0).applyEuler(o.rotation).add(o.position).toArray(), along = v.set(side, 0, 0).applyEuler(o.rotation).toArray(); return { at: own(at), along, out: [0, -0.2, 1], radius: 0.0145, ease: true }; };
-        if (wheel) atHelm(jake, { ...common, wheel: { ...wheel, at: own(wheel.at) }, throttle: throttle ? [own(throttle)[0], own(throttle)[1] + 0.10 - push * 0.02, own(throttle)[2] + 0.02 + push * 0.08] : null });
+        if (wheel) steerBy( { ...common, wheel: { ...wheel, at: own(wheel.at) }, throttle: throttle ? own(knobAt()) : null }, throttle ? knob.radius : 0);
         else if (tiller) atHelm(jake, { ...common, tiller: own(boat.tiller), turns: { chest: [0, -0.35, 0], spine: [0, -0.2, 0], head: [0, 0.5, 0] } });
         else {
           // Paddling (or rowing): the paddle goes in on one side and then the other, his hands on it.
