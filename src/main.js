@@ -15,7 +15,7 @@ const host = document.getElementById('game'), ui = document.getElementById('ui')
 async function start() {
   const save = createSave(), { settings } = save.data;
   await Promise.all(['20px Brush', '20px Marker'].map((f) => document.fonts.load(f).catch(() => null)));
-  const world = await createWorld(host, { pixelRatio: settings.fine ? 1.5 : 1 }), input = createInput(host), hud = createHud(ui, input), sound = createSound(settings);
+  const world = await createWorld(host, { pixelRatio: settings.fine ? 1.5 : 1 }), input = createInput(host, settings), hud = createHud(ui, input), sound = createSound(settings);
   const skipper = await createSkipper(world, save), camera = createCamera(world), game = await createGame({ world, skipper, camera, input, hud, sound, save });
   const menus = createMenus({ world, game, skipper, camera, hud, input, sound, save }), ring = createRing(world.GFX, world.scene), { stage, water, sketch, renderer } = world;
   let hour = -1, wantPhoto = false;
@@ -23,10 +23,12 @@ async function start() {
   camera.cut();
 
   function frame(dt) {
-    input.read();
+    input.read(menus.open ? 'menu' : game.mode === 'drive' && game.trolling ? 'troll' : game.mode === 'title' ? 'menu' : game.mode);
+    if (input.lost) { input.lost = false; if (!menus.open) menus.pause(); hud.toast('The controller went away.', 3); }
     const paused = !!menus.open;
     menus.keys(!paused);
     if (input.took('photo') && !menus.open) wantPhoto = true;
+    menus.pad(dt);
     const playing = !menus.open;
     hud.show(playing);
     game.update(dt, { playing });

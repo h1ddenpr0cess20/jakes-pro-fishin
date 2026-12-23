@@ -4,6 +4,7 @@ import { appetite, createWork, lookRate, takes, whoLooks } from '../src/bites.js
 import { RIVALS, SPECIES, WORK, clock, pounds, rivalWeight } from '../src/catalog.js';
 import { createFight } from '../src/fight.js';
 import { BRIDGE, OPEN_WATER, PLACES, START, aground, ground, inside, placeAt } from '../src/lake.js';
+import { PAD_ACTS, nextBox, padAxes } from '../src/pad.js';
 import { SNAG, TOW, paceFit, runDepth, strikeRate } from '../src/trolling.js';
 import { random } from '../src/util.js';
 
@@ -90,4 +91,21 @@ test('strikes come at the right depth and speed, and in a turn', () => {
   assert.equal(at({ mph: 0 }), 0);
   assert.ok(1 / (at({}) * 4) > 4 && 1 / (at({}) * 4) < 25, `four lines wait ${(1 / (at({}) * 4)).toFixed(0)} s`);
   for (const [kind, { pace }] of Object.entries(SPECIES)) { assert.ok(pace[0] >= TOW.mph[0] && pace[1] <= TOW.mph[1], kind); assert.equal(paceFit(kind, (pace[0] + pace[1]) / 2), 1); }
+});
+
+const pad = ({ left = [0, 0], right = [0, 0], ...values } = {}) => ({ left, right, value: (n) => values[n] ?? 0 });
+test('a controller steers, throttles and winds by how far it is pushed', () => {
+  assert.equal(padAxes(pad({ left: [1, 0] }), 'drive').x, -1, 'right on the stick is to starboard');
+  assert.equal(padAxes(pad({ rt: 0.6, left: [0.5, 0.4] }), 'drive').y, 0.6); assert.equal(padAxes(pad({ lt: 1 }), 'drive').y, -1);
+  assert.equal(padAxes(pad({ left: [0, 1] }), 'drive').y, 1, 'or by the stick alone');
+  const half = padAxes(pad({ rt: 0.5 }), 'fight').reel; assert.ok(half > 0.3 && half < 0.7); assert.equal(padAxes(pad({ rt: 1 }), 'fight').reel, 1); assert.equal(padAxes(pad({ rt: 1 }), 'drive').reel, 0);
+  assert.deepEqual(padAxes(pad({ right: [1, 0] }), 'fish'), { x: -1, y: 0, look: [0, 0], reel: 0 }, 'the right stick aims too, with a rod in hand');
+  for (const mode of ['drive', 'troll', 'fish', 'fight', 'land', 'menu']) assert.equal(PAD_ACTS[mode].start, 'menu', mode);
+});
+test('a controller goes from button to button the way it is pushed', () => {
+  // Two rows of three, a wide one under them.
+  const at = (x, y, w = 80) => ({ x, y, w, h: 30 }), all = [at(0, 0), at(100, 0), at(200, 0), at(0, 40), at(100, 40), at(200, 40), at(0, 80, 280)];
+  assert.equal(nextBox(all, 0, [1, 0]), 1); assert.equal(nextBox(all, 2, [1, 0]), -1); assert.equal(nextBox(all, 1, [0, 1]), 4); assert.equal(nextBox(all, 4, [0, 1]), 6); assert.equal(nextBox(all, 4, [-1, 0]), 3); assert.equal(nextBox(all, 0, [0, -1]), -1);
+  const seen = new Set([0]), todo = [0]; while (todo.length) { const i = todo.pop(); for (const d of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = nextBox(all, i, d); if (n >= 0 && !seen.has(n)) { seen.add(n); todo.push(n); } } }
+  assert.equal(seen.size, all.length);
 });

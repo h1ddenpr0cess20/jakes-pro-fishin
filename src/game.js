@@ -23,7 +23,8 @@ export async function createGame({ world, skipper, camera, input, hud, sound, sa
   /** Where (x, y, z) is on the screen. */
   const onScreen = (x, y, z) => { v.set(x, y, z).project(world.camera); return [(v.x * 0.5 + 0.5) * innerWidth, (0.5 - v.y * 0.5) * innerHeight, v.z < 1]; };
   const jakeSays = (list) => hud.say('jake', pick(list), () => { const p = skipper.head(); return onScreen(p.x, p.y + 0.42, p.z); });
-  const once = (key, text, thumbs = text) => { if (told[key]) return; told[key] = true; save.keep(); hud.toast(input.touch ? thumbs : text, 6); };
+  /** Says something the first time it matters, for what he is playing with: keys, thumbs, or a controller (whose buttons are written {south}, say). */
+  const once = (key, text, thumbs = text, pad = text) => { if (told[key]) return; told[key] = true; save.keep(); hud.toast(input.pad ? pad.replace(/\{(\w+)\}/g, (_, b) => input.label(b)) : input.touch ? thumbs : text, 6); };
   const boat = () => skipper.boat, bs = () => skipper.boat.state;
 
   // ———— going from one thing to another
@@ -32,14 +33,14 @@ export async function createGame({ world, skipper, camera, input, hud, sound, sa
     g.mode = 'fish'; g.state = 'ready'; skipper.state.mode = 'fish'; skipper.state.spot = Math.min(spot, boat().spots.length - 1); skipper.state.face = 0;
     g.aim = bs().heading; if (spot && !boat().spots[skipper.state.spot].sit) g.aim += Math.PI; swing = 0; g.trolling = false; skipper.towing(false);
     work = createWork(save.data.rig.lure);
-    once('cast', 'Aim with the mouse. Hold to wind up, let go to cast.', 'Drag to aim. Hold Cast to wind up, let go to cast.');
+    once('cast', 'Aim with the mouse. Hold to wind up, let go to cast.', 'Drag to aim. Hold Cast to wind up, let go to cast.', 'Aim with the stick. Hold {rt} or {south} to wind up, let go to cast.');
   }
   function trollOn(on) {
     if (on && Math.abs(bs().speed) * MPH > 9) { hud.toast('Slow down first.', 1.6); return; }
     g.trolling = on; skipper.state.tow = g.tow; skipper.towing(on); bite = null; echoes = []; sound.drag(0);
     if (!on) { sound.reel(0.4, 1); return; }
     sound.cast(); if (Math.random() < 0.5) jakeSays(SAYS.troll);
-    once('tow', 'Lines out. W and S set the speed, E lets line out, R brings it in. Run your lures where the sonar shows fish, and keep them off the bottom.', 'Lines out. Push the stick up or down for speed. Let line out to run deeper. Run your lures where the sonar shows fish, and keep them off the bottom.');
+    once('tow', 'Lines out. W and S set the speed, E lets line out, R brings it in. Run your lures where the sonar shows fish, and keep them off the bottom.', 'Lines out. Push the stick up or down for speed. Let line out to run deeper. Run your lures where the sonar shows fish, and keep them off the bottom.', 'Lines out. {rt} and {lt} set the speed, {rb} lets line out, {lb} brings it in. Run your lures where the sonar shows fish, and keep them off the bottom.');
   }
 
   /** Something big goes into the water. */
@@ -62,7 +63,7 @@ export async function createGame({ world, skipper, camera, input, hud, sound, sa
 
   // ———— the lure in the water, and who comes to see it
   function workLure(dt) {
-    const { spec, kind } = skipper.lure, L = g.lure, tip = skipper.tip(), dx = tip.x - L.x, dz = tip.z - L.z, d = Math.hypot(dx, dz), reel = input.held('reel') ? 1 : 0, twitch = input.took('twitch'), bed = ground(L.x, L.z) + 0.06;
+    const { spec, kind } = skipper.lure, L = g.lure, tip = skipper.tip(), dx = tip.x - L.x, dz = tip.z - L.z, d = Math.hypot(dx, dz), reel = input.winding(), twitch = input.took('twitch'), bed = ground(L.x, L.z) + 0.06;
     g.out += dt;
     if (twitch) { mile = 0.42; sound.twitch(); if (spec.kind === 'top') { water.poke(L.x, L.z, 0.4, 0.14); water.froth(L.x, L.z, 0.35, 0.8); sound.plop(); } else if (work.way === 'crawl') L.vy = 0.9; skipper.state.jerk = 1; }
     mile = Math.max(0, mile - dt);
@@ -92,8 +93,8 @@ export async function createGame({ world, skipper, camera, input, hud, sound, sa
       look.left -= dt;
       if (look.left <= 0) {
         if (look.nibbles > 0) { look.nibbles--; look.left = 0.6 + Math.random() * 0.8; water.poke(L.x, L.z, 0.3, 0.12); sound.plop(); g.dip = 0.35; } else if (Math.random() < takes({ kind: look.kind, lure: kind, score: work.score() })) {
-          look.state = 'take'; look.left = hookWindow(kind === 'bobber' ? 'bobber' : look.kind); hud.alert('!'); sound.bite(); if (spec.kind === 'top' || spec.kind === 'bait') splash(L.x, L.z, 0.5 + look.length); else water.poke(L.x, L.z, 0.5, 0.12); input.took('reel'); input.took('twitch');
-          once('hook', 'Fish on! Click (or Space) the moment you see the ! to set the hook.', 'Fish on! Tap Reel the moment you see the ! to set the hook.');
+          look.state = 'take'; look.left = hookWindow(kind === 'bobber' ? 'bobber' : look.kind); hud.alert('!'); sound.bite(); input.shake(0.7, 0.9, 260); if (spec.kind === 'top' || spec.kind === 'bait') splash(L.x, L.z, 0.5 + look.length); else water.poke(L.x, L.z, 0.5, 0.12); input.took('reel'); input.took('twitch');
+          once('hook', 'Fish on! Click (or Space) the moment you see the ! to set the hook.', 'Fish on! Tap Reel the moment you see the ! to set the hook.', 'Fish on! Press {south} or {rt} the moment you see the ! to set the hook.');
         } else { look.state = 'go'; look.way = Math.random() * 6.28; look.left = 1.2; }
       }
     } else if (look.state === 'take') {
@@ -111,21 +112,23 @@ export async function createGame({ world, skipper, camera, input, hud, sound, sa
     g.fight = createFight({ kind: f.kind, pounds: lb, out: Math.max(4, Math.hypot(f.x - p.x, f.z - p.z)), power: skipper.rod.design.power });
     g.fish = skipper.makeFish(f.kind, f.length); scene.add(g.fish.group); g.fish.gape(0.7);
     look = null; swing = 0.6; skipper.lure.group.visible = false;
-    sound.hooked(); camera.kick(0.7); splash(f.x, f.z, 0.7 + f.length);
-    once('fight', 'Hold to reel. When he runs, lean the rod the OTHER way with the mouse, and ease off before the needle hits red.', 'Hold Reel. When he runs, push the stick the OTHER way, and ease off before the needle hits red.');
+    sound.hooked(); input.shake(1, 0.6, 320); camera.kick(0.7); splash(f.x, f.z, 0.7 + f.length);
+    once('fight', 'Hold to reel. When he runs, lean the rod the OTHER way with the mouse, and ease off before the needle hits red.', 'Hold Reel. When he runs, push the stick the OTHER way, and ease off before the needle hits red.', 'Hold {rt} to reel. When he runs, push the stick the OTHER way, and ease off the trigger before the needle hits red.');
   }
   function fighting(dt) {
-    const F = g.fight, reel = input.held('reel') ? 1 : 0, p = skipper.at();
+    const F = g.fight, reel = input.winding(), p = skipper.at();
     const steer = input.x || (input.touch && !input.drag ? 0 : -input.px * 1.5);
     lean = toward(lean, clamp(steer, -1, 1), 9, dt);
     const end = F.step(dt, { reel, lean });
+    // (The line's strain, in his hands.)
+    if (F.tension > 1) input.shake(0.45, 0.9, 90); else if (F.act === 'run' && F.tension > 0.45) input.shake(0, 0.35 * F.tension, 70);
     wind = toward(wind, reel * (F.tension > 1 ? 0.25 : 1), 8, dt); sound.reel(dt, wind); sound.drag(F.act === 'run' && F.tension > 0.45 ? clamp(F.tension) : 0);
     const a = g.bearing + F.side * 0.75, x = p.x + Math.sin(a) * F.distance, z = p.z + Math.cos(a) * F.distance;
     // It stays in the water: where there is none, it is turned back.
     if (ground(x, z) > -0.25 && F.distance > 3) { F.way = -F.way; g.bearing += wrap(bs().heading - g.bearing) * dt * 0.4; F.distance = Math.max(2.5, F.distance - dt * 3); }
     g.aim = g.aim + wrap(a - g.aim) * (1 - Math.exp(-3 * dt));
     const near = smooth(9, 3, F.distance), deep = F.act === 'jump' ? 0 : lerp(0.75, 0.16, Math.max(near, F.tension * 0.5)), y = F.high * (0.75 + 0.25 * F.strength) - deep * (1 - F.high), f = g.fish, L = g.lure;
-    if (F.act === 'jump' && !g.up) { splash(x, z, 0.8 + f.length); hud.alert('Jump!', 0.7); } if (F.act !== 'jump' && g.up) splash(x, z, 1 + f.length); g.up = F.act === 'jump';
+    if (F.act === 'jump' && !g.up) { splash(x, z, 0.8 + f.length); hud.alert('Jump!', 0.7); input.shake(0.5, 0.8, 200); } if (F.act !== 'jump' && g.up) splash(x, z, 1 + f.length); g.up = F.act === 'jump';
     if ((F.act === 'run' || near > 0.3) && Math.random() < dt * (3 + 5 * near)) { water.poke(x, z, 0.4 + f.length * 0.4, 0.10); water.froth(x, z, 0.3 + f.length * 0.4, 0.75); }
     const away = F.act === 'run' ? a + F.way * 1.15 : a + Math.PI;
     g.turn = (g.turn ?? away) + wrap(away - (g.turn ?? away)) * (1 - Math.exp(-6 * dt));
@@ -137,13 +140,13 @@ export async function createGame({ world, skipper, camera, input, hud, sound, sa
   function finish(end) {
     const f = g.fish, F = g.fight;
     sound.drag(0); g.fight = null; g.up = false; g.turn = null; scene.remove(f.group);
-    if (end !== 'landed') { g.fish = null; skipper.dropFish(f); if (end === 'snapped') { sound.snap(); camera.kick(1); hud.alert('Snapped!', 1.2); jakeSays(SAYS.snap); } else { hud.alert('Threw it!', 1.2); jakeSays(SAYS.lost); } g.mode = 'fish'; pullIn(); linesBack(); return; }
+    if (end !== 'landed') { g.fish = null; skipper.dropFish(f); if (end === 'snapped') { sound.snap(); input.shake(1, 1, 380); camera.kick(1); hud.alert('Snapped!', 1.2); jakeSays(SAYS.snap); } else { hud.alert('Threw it!', 1.2); jakeSays(SAYS.lost); } g.mode = 'fish'; pullIn(); linesBack(); return; }
     g.mode = 'land'; g.state = 'land'; g.since = 0; camera.center(); splash(g.lure.x, g.lure.z, 0.8);
     f.gape(0.4); f.group.position.set(0, 0, 0); skipper.show(f);
     const c = { kind: f.kind, pounds: F.pounds, length: f.length }, note = save.log(c), big = f.length > SPECIES[f.kind].size[1] * 1.22; g.caught++;
     let kept = null; const T = g.classic;
     if (T) { T.well.push(F.pounds); T.well.sort((a, b) => b - a); const i = T.well.indexOf(F.pounds); T.well.length = Math.min(THREE, T.well.length); kept = i < THREE ? `Livewell #${i + 1}` : null; if (!kept) hud.toast('Smaller than all five in the livewell.', 3); }
-    sound.caught(big || note.first); card = { ...c, ...note, kept };
+    sound.caught(big || note.first); input.shake(0.4, 0.8, 300); card = { ...c, ...note, kept };
     hud.card({ ...card, done: () => letGo(), photo: () => input.press('photo') });
     if (big || note.first || Math.random() < 0.5) jakeSays(big ? SAYS.bigfish : SAYS.fish);
   }
@@ -174,11 +177,11 @@ export async function createGame({ world, skipper, camera, input, hud, sound, sa
       if (more) { T.out = clamp(T.out + more * 8 * dt, ...TOW.out); if (T.out > TOW.out[0] && T.out < TOW.out[1]) sound.reel(dt, 0.7); }
       for (const t of lines) {
         // On the bottom: a warning, and then it is fast in something.
-        if (t.snag > 0.8) once('bottom', 'Your lures are ticking the bottom. Bring some line in with R, or speed up, before one snags.', 'Your lures are ticking the bottom. Bring some line in, or speed up, before one snags.');
-        if (t.snag > SNAG) { t.snag = 0; t.out = 3; hud.alert('Snagged!', 1); hud.toast('That one was the lake. Run them shallower.', 2.6); sound.snap(); camera.kick(0.3); continue; }
+        if (t.snag > 0.8) once('bottom', 'Your lures are ticking the bottom. Bring some line in with R, or speed up, before one snags.', 'Your lures are ticking the bottom. Bring some line in, or speed up, before one snags.', 'Your lures are ticking the bottom. Bring some line in with {lb}, or speed up, before one snags.');
+        if (t.snag > SNAG) { t.snag = 0; t.out = 3; hud.alert('Snagged!', 1); hud.toast('That one was the lake. Run them shallower.', 2.6); sound.snap(); input.shake(0.6, 0.3, 200); camera.kick(0.3); continue; }
         const now = placeAt(t.x, t.z), run = { place: now, lure: skipper.lure.kind, depth: t.depth, mph: t.speed * MPH, hour: g.hour };
         if (t.out < TOW.out[0] * 0.8 || t.snag > 0 || Math.random() > dt * strikeRate({ ...run, change: t.change })) continue;
-        bite = { line: t, ...whoLooks({ ...run, size: 1.7 }), left: 3.6 }; t.pull = 1; hud.alert('Rod down!', 1.6); sound.bite(); splash(t.x, t.z, 0.8); input.took('reel'); input.took('fish'); break;
+        bite = { line: t, ...whoLooks({ ...run, size: 1.7 }), left: 3.6 }; t.pull = 1; hud.alert('Rod down!', 1.6); sound.bite(); input.shake(0.8, 0.8, 420); splash(t.x, t.z, 0.8); input.took('reel'); input.took('fish'); break;
       }
       // What the sonar sees go by under him.
       if (bed > 1 && Math.random() < dt * 0.55 * here.good) {
@@ -234,6 +237,14 @@ export async function createGame({ world, skipper, camera, input, hud, sound, sa
 
   const K = (...pairs) => JSON.stringify(pairs), touch = () => input.touch;
   function hint() {
+    const L = input.label;
+    if (input.pad) {
+      if (g.mode === 'drive') return !g.trolling ? K([L('rt'), 'Go'], [L('north'), 'Fish'], [L('west'), 'Troll'], [L('back'), 'Map'], [L('start'), 'Pause']) : bite ? K([L('south'), 'Grab the rod!']) : K([`${L('lt')} ${L('rt')}`, 'Speed'], [L('rb'), 'Let line out'], [L('lb'), 'Bring it in'], [L('west'), 'Stop trolling']);
+      if (g.mode === 'fight') return K([L('rt'), 'Reel'], ['Stick', 'Lean the rod away']);
+      if (g.mode === 'land') return K([L('south'), 'Let go'], [L('west'), 'Photo']);
+      if (g.state === 'work') return look?.state === 'take' ? K([L('south'), 'SET THE HOOK!']) : K([L('rt'), 'Reel'], [L('west'), 'Twitch'], [L('east'), 'Reel in']);
+      return K([L('rt'), 'Wind up & cast'], [L('north'), 'Back to the wheel'], ['D-pad up', 'Tackle']);
+    }
     if (touch()) return g.mode === 'fish' && look?.state === 'take' ? K(['', 'Tap Reel!']) : '';
     if (g.mode === 'drive') return g.trolling ? (bite ? K(['Space', 'Grab the rod!']) : K(['W S', 'Speed'], ['A D', 'Turn'], ['E', 'Let line out'], ['R', 'Bring it in'], ['T', 'Stop trolling'])) : K(['WASD', 'Drive'], ['F', 'Fish'], ['T', 'Troll'], ['Q', 'Whistle'], ['Tab', 'Tackle'], ['Esc', 'Menu']);
     if (g.mode === 'fight') return K(['Hold', 'Reel'], ['Mouse', 'Lean the rod away']);
@@ -245,7 +256,7 @@ export async function createGame({ world, skipper, camera, input, hud, sound, sa
   // (Not Object.assign, which would take what its getters say now, for good.)
   Object.defineProperties(g, Object.getOwnPropertyDescriptors({
     drive, stand, startClassic, standings, letGo, whistle, trollOn, hook, onScreen,
-    freeFish() { g.classic = null; g.hour = Math.max(6, g.hour); drive(); once('drive', 'W to go, A and D to steer. Find a spot and press F to fish.', 'The stick drives the boat. Find a spot and tap Fish.'); },
+    freeFish() { g.classic = null; g.hour = Math.max(6, g.hour); drive(); once('drive', 'W to go, A and D to steer. Find a spot and press F to fish.', 'The stick drives the boat. Find a spot and tap Fish.', '{rt} to go, {lt} to back up, left stick to steer. Find a spot and press {north} to fish.'); },
     /** Back to where nothing is going on (the title's picture). */
     home() { resume = false; if (g.fish) { if (g.mode === 'land') letGo(); else finish('threw'); } g.classic = null; hud.card(null); drive(); if (g.trolling) trollOn(false); boat().place(START.x, START.z, START.heading); bs().speed = 0; },
     /** Straight to a place, nose to the middle of the lake. */
@@ -270,7 +281,7 @@ export async function createGame({ world, skipper, camera, input, hud, sound, sa
       }
       const hit = b.hit;
       boat().update(dt, { throttle, steer, level: (x, z) => water.level(x, z, g.time), blocked });
-      if (b.hit && b.hit !== hit && b.hit > 0.4) { sound.bump(); camera.kick(Math.min(1, b.hit * 0.4)); } b.hit = 0;
+      if (b.hit && b.hit !== hit && b.hit > 0.4) { sound.bump(); input.shake(0.9, 0.4, 220); camera.kick(Math.min(1, b.hit * 0.4)); } b.hit = 0;
       if (playing && g.mode === 'fish') {
         trollingMotor(dt);
         // The view goes round as he looks to the side; the rod goes the rest of the way.

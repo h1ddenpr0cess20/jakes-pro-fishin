@@ -6,6 +6,8 @@ import { SPECIES, WORK, WORK_TIPS, inches, pounds } from './catalog.js';
 import { drawMap, h } from './hud.js';
 import { JAKE, OUTFITS } from './jake.js';
 import { PLACES } from './lake.js';
+import { PAD_KEYS } from './pad.js';
+import { createPadMenu } from './padmenu.js';
 
 const words = (s) => s.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase()).toLowerCase().replace(/^./, (c) => c.toUpperCase());
 const TABS = ['Lure', 'Rod', 'Boat', 'Motor', 'Jake'];
@@ -13,6 +15,9 @@ const TABS = ['Lure', 'Rod', 'Boat', 'Motor', 'Jake'];
 export function createMenus({ world, game, skipper, camera, hud, input, sound, save }) {
   const { GFX } = world, { screen } = hud.$, data = save.data, from = new GFX.Vector3();
   let open = 'title', tab = 'Lure', view = null, busy = false, before = null, shown = [];
+
+  const padMenu = createPadMenu({ screen, input, sound });
+  let drawnFor = false;
 
   const tap = (f) => (...a) => { sound.tick(); return f(...a); };
   const btn = (label, onclick, cls = '') => h(`button.btn${cls}`, { type: 'button', onclick: tap(onclick) }, label);
@@ -26,7 +31,7 @@ export function createMenus({ world, game, skipper, camera, hud, input, sound, s
     return h('div.field', {}, h('label', {}, label), row);
   };
   const colors = (list) => h('div.field', {}, h('label', {}, 'Colors'), h('div.colors', {}, list.map(([name, value, set]) => h('label.color', {}, h('input', { type: 'color', value, oninput: (e) => set(e.target.value) }), name))));
-  const text = (label, value, max, set, hint = '') => h('div.field', {}, h('label', {}, label), h('input.text', { type: 'text', value, maxLength: max, placeholder: hint, ariaLabel: label, onchange: (e) => set(e.target.value.trim()), onkeydown: (e) => { e.stopPropagation(); if (e.key === 'Enter') e.target.blur(); } }));
+  const text = (label, value, max, set, hint = '', ideas = []) => h('div.field', {}, h('label', {}, label), h('input.text', { type: 'text', value, maxLength: max, placeholder: hint, ariaLabel: label, 'data-ideas': ideas.join('|') || null, onchange: (e) => set(e.target.value.trim()), onkeydown: (e) => { e.stopPropagation(); if (e.key === 'Enter') e.target.blur(); } }));
   const slide = (label, value, [lo, hi], set, step = 0.01) => h('div.field.slide', {}, h('label', {}, label), h('input', { type: 'range', min: lo, max: hi, step, value, ariaLabel: label, oninput: (e) => set(+e.target.value) }));
 
   // ———— what is on the counter
@@ -49,7 +54,7 @@ export function createMenus({ world, game, skipper, camera, hud, input, sound, s
         chips('Colors', Object.keys(ROD_PALETTES), d.palette, (palette) => rodSet({ palette, colors: {} }), { tint: (p) => [ROD_PALETTES[p].blank, ROD_PALETTES[p].wrap, ROD_PALETTES[p].trim] }),
         chips('Power', Object.keys(ROD_POWERS), d.power, (power) => rodSet({ power })), chips('Bend', Object.keys(ROD_ACTIONS), d.action, (action) => rodSet({ action })), chips('Handle', ROD_GRIPS, d.grip, (grip) => rodSet({ grip })),
         colors([['Blank', 'blank'], ['Wraps', 'wrap'], ['Trim', 'trim'], ['Reel', 'reel'], ['Accent', 'reel accent'], ['Line', 'line']].map(([n, k]) => [n, (d.colors[k] ?? ROD_PALETTES[d.palette][k]), (c) => rodSet({ colors: { ...rig.rod.colors, [k]: c } })])),
-        text('Written on it', d.name ?? '', 22, (name) => rodSet({ name }), 'Setsuko'),
+        text('Written on it', d.name ?? '', 22, (name) => rodSet({ name }), 'Setsuko', ['Setsuko', 'Exhibit A', 'Due Process', 'The Informant', 'Old Reliable', 'Plan B']),
       ];
     },
     Boat: () => {
@@ -60,7 +65,7 @@ export function createMenus({ world, game, skipper, camera, hud, input, sound, s
         chips('Colors', Object.keys(BOAT_PALETTES), d.palette, (palette) => boatSet({ palette, colors: {} }), { tint: (q) => [BOAT_PALETTES[q].hull, BOAT_PALETTES[q].accent, BOAT_PALETTES[q].accent2] }),
         chips('Stripes', BOAT_SCHEMES, d.scheme, (scheme) => boatSet({ scheme })), chips('Finish', BOAT_FINISHES, d.finish, (finish) => boatSet({ finish })),
         colors([['Hull', 'hull'], ['Stripe', 'accent'], ['Pinstripe', 'accent2'], ['Deck', 'cap'], ['Seats', 'seat'], ['Carpet', 'carpet']].map(([n, k]) => [n, p[k], (c) => boatSet({ colors: { ...skipper.boat.design.colors, [k]: c } })])),
-        text('Her name', d.name, 22, (name) => boatSet({ name }), 'Material Nonpublic'), chips('Lettering', LETTER_FACES, d.face, (face) => boatSet({ face })),
+        text('Her name', d.name, 22, (name) => boatSet({ name }), 'Material Nonpublic', ['Material Nonpublic', 'Plausible Bass', 'Reel Talk', 'Off the Record', 'Hush Money', 'Sea Suite', 'Knot Guilty', 'Bass Case']), chips('Lettering', LETTER_FACES, d.face, (face) => boatSet({ face })),
         h('div.field', {}, h('label', {}, 'On board'), h('div.chips', {}, has.map((g) => h(`button.chip${d.gear[g] === false ? '' : '.on'}`, { type: 'button', ariaPressed: String(d.gear[g] !== false), onclick: tap(() => { boatSet({ gear: { [g]: d.gear[g] === false } }); shop(); }) }, words(g))))),
       ];
     },
@@ -74,7 +79,7 @@ export function createMenus({ world, game, skipper, camera, hud, input, sound, s
         ...(info.motors > 1 ? [chips('How many', Array.from({ length: info.motors }, (_, i) => i + 1), d.count, (count) => put({ count }))] : []),
         chips('Prop blades', PROP_BLADES, d.blades, (blades) => put({ blades })), chips('Prop', Object.keys(PROP_METALS), d.prop, (prop) => put({ prop })),
         colors([['Cowl', 'cowl'], ['Stripe', 'accent'], ['Trim', 'accent2']].map(([n, k]) => [n, d[k] ?? mk[k], (c) => put({ [k]: c })])),
-        text('Badge', d.name ?? '', 12, (name) => put({ name: name || null }), d.make),
+        text('Badge', d.name ?? '', 12, (name) => put({ name: name || null }), d.make, [d.make, 'Loud', 'Quiet', 'Evidence', 'Jackpower']),
       ];
     },
     Jake: () => {
@@ -82,7 +87,7 @@ export function createMenus({ world, game, skipper, camera, hud, input, sound, s
       return [
         chips('Outfit', Object.keys(OUTFITS), rig.outfit, (o) => { rig.outfit = o; rig.look = Object.fromEntries(Object.entries(rig.look).filter(([k]) => ['hair', 'skin', 'iris', 'hairstyle'].includes(k))); wear(); }, { name: (k) => k, tint: (o) => [OUTFITS[o].cap, OUTFITS[o].gi, OUTFITS[o].pants] }),
         h('div.field', {}, h('label', {}, 'Wearing'), h('div.chips', {}, ['cap', 'glasses', 'whistle', 'vest'].map((g) => h(`button.chip${gear[g] ? '.on' : ''}`, { type: 'button', ariaPressed: String(!!gear[g]), onclick: tap(() => { rig.gear[g] = !gear[g]; wear(); shop(); }) }, words(g))))),
-        text('Cap patch', (rig.patch ?? ["Jake's", 'Pro', "Fishin'"]).join(' / '), 34, (v) => { const lines = v.split('/').map((s) => s.trim()).filter(Boolean).slice(0, 3); rig.patch = lines.length ? lines : null; wear(); }, "Jake's / Pro / Fishin'"),
+        text('Cap patch', (rig.patch ?? ["Jake's", 'Pro', "Fishin'"]).join(' / '), 34, (v) => { const lines = v.split('/').map((s) => s.trim()).filter(Boolean).slice(0, 3); rig.patch = lines.length ? lines : null; wear(); }, "Jake's / Pro / Fishin'", ["Jake's / Pro / Fishin'", 'Reel / Talk', 'No / Comment', 'Gone / Fishin\'', 'Ask My / Lawyer']),
         chips('Hair', SHONEN_HAIRSTYLES, look.hairstyle, (hairstyle) => { rig.look.hairstyle = hairstyle; wear(); }),
         colors([['Sweatshirt', 'gi'], ['Cuffs', 'belt'], ['Pants', 'pants'], ['Cap', 'cap'], ['Stripes', 'capStripes'], ['Hair', 'hair'], ['Eyes', 'iris'], ['Skin', 'skin']].map(([n, k]) => [n, look[k] ?? '#2b3c78', (c) => { rig.look[k] = c; wear(); }])),
         btn('Put him back how he was', () => { Object.assign(rig, { outfit: 'Bass Navy', look: {}, gear: {}, patch: null }); wear(); shop(); }, '.plain'),
@@ -123,16 +128,17 @@ export function createMenus({ world, game, skipper, camera, hud, input, sound, s
   function map() {
     open = 'map';
     const c = h('canvas', { width: 1100, height: 870 }), wrap = h('div.chart', {}, c), go = (p) => { if (game.classic) { hud.toast('No shortcuts in the Classic. Drive!', 2.5); return; } shown = []; close(); game.goTo(p); };
-    page('sheet', h('div.panel.book', {}, h('header', {}, h('h2', {}, 'The Lake'), btn('Close', back, '.main')), h('p.about', {}, game.classic ? 'In the Classic you drive there yourself.' : 'Tap a spot to go straight there.'), wrap));
+    page('sheet', h('div.panel.book', {}, h('header', {}, h('h2', {}, 'The Lake'), btn('Close', back, '.main')), h('p.about', {}, game.classic ? 'In the Classic you drive there yourself.' : input.pad ? 'Pick a spot to go straight there.' : 'Tap a spot to go straight there.'), wrap));
     const at = drawMap(c, { names: true }), b = skipper.boat.state;
     for (const p of PLACES) wrap.append(h('button.pin', { type: 'button', ariaLabel: `Go to ${p.name}`, title: p.about, style: `left:${(at.X(p.x) / c.width) * 100}%;top:${(at.Y(p.z) / c.height) * 100}%`, onclick: tap(() => go(p)) }));
     wrap.append(h('i.here', { style: `left:${(at.X(b.x) / c.width) * 100}%;top:${(at.Y(b.z) / c.height) * 100}%` }));
   }
   function settings() {
-    open = 'settings'; const s = data.settings, vol = () => { sound.audio.setVolume('music', s.music); sound.audio.setVolume('sfx', s.sfx); save.keep(); };
+    open = 'settings'; drawnFor = input.pad; const s = data.settings, vol = () => { sound.audio.setVolume('music', s.music); sound.audio.setVolume('sfx', s.sfx); save.keep(); };
     page('sheet', h('div.panel.note', {}, h('h2', {}, 'Settings'), slide('Music', s.music, [0, 1], (v) => { s.music = v; vol(); }), slide('Everything else', s.sfx, [0, 1], (v) => { s.sfx = v; vol(); }),
       h('div.field', {}, h('label', {}, 'Drawing'), h('div.chips', {}, [['Fine pencil', true], ['Quicker pencil', false]].map(([n, v]) => h(`button.chip${s.fine === v ? '.on' : ''}`, { type: 'button', onclick: tap(() => { s.fine = v; save.keep(); hud.toast('That takes hold the next time the page is opened.', 3); settings(); }) }, n)))),
-      h('table.keys', {}, h('tbody', {}, [['W A S D', 'Drive, or the trolling motor'], ['F', 'Pick up the rod, or go back to the wheel'], ['Mouse', 'Aim; hold to wind up and to reel'], ['E or right click', 'Twitch the lure'], ['T', 'Troll: tow lines out behind (W S speed, E let line out, R bring it in)'], ['Q', 'Blow the whistle'], ['R', 'Reel in'], ['M  J  Tab', 'Map, journal, tackle'], ['P', 'Photo']].map(([k, v]) => h('tr', {}, h('th', {}, k), h('td', {}, v))))), btn('Done', back, '.main')));
+      input.pad ? h('div.field', {}, h('label', {}, 'Rumble'), h('div.chips', {}, [['On', true], ['Off', false]].map(([n, v]) => h(`button.chip${(s.rumble !== false) === v ? '.on' : ''}`, { type: 'button', onclick: tap(() => { s.rumble = v; save.keep(); input.shake(0.7, 0.7, 220); settings(); }) }, n)))) : null,
+      h('table.keys', {}, h('tbody', {}, (input.pad ? PAD_KEYS.map(([keys, what]) => [keys.map(input.label).join('  '), what]) : [['W A S D', 'Drive, or the trolling motor'], ['F', 'Pick up the rod, or go back to the wheel'], ['Mouse', 'Aim; hold to wind up and to reel'], ['E or right click', 'Twitch the lure'], ['T', 'Troll: tow lines out behind (W S speed, E let line out, R bring it in)'], ['Q', 'Blow the whistle'], ['R', 'Reel in'], ['M  J  Tab', 'Map, journal, tackle'], ['P', 'Photo']]).map(([k, v]) => h('tr', {}, h('th', {}, k), h('td', {}, v))))), btn('Done', back, '.main')));
   }
   function results({ table, rank, best }) {
     open = 'results'; view = 'title';
@@ -150,6 +156,11 @@ export function createMenus({ world, game, skipper, camera, hud, input, sound, s
       if (input.took('menu')) { if (!open) pause(); else if (open !== 'title' && open !== 'results') back(); return; }
       if (!open && !playing) return;
       for (const [key, f, name] of [['map', map, 'map'], ['journal', journal, 'journal'], ['tackle', shop, 'shop']]) if (input.took(key)) { if (open === name) back(); else if (!open && (name !== 'shop' || (game.mode === 'drive' || game.state === 'ready'))) { shown = []; f(); } return; }
+    },
+    /** The controller's part of it, every frame. */
+    pad(dt) {
+      if (open === 'settings' && drawnFor !== input.pad) settings();
+      padMenu.update(dt, open && (open === 'shop' ? `shop ${tab}` : open), { busy, back: open === 'title' || open === 'results' ? null : back, tabs: open === 'shop' ? (way) => { sound.tick(); shop(TABS[(TABS.indexOf(tab) + way + TABS.length) % TABS.length]); } : null });
     },
     /** What the camera goes round while a page is up, or null. */
     orbit(time) {

@@ -16,17 +16,26 @@ Jake has a cap, a whistle and a very nice boat, and he moved out to Lake Disclos
 
 ## Controls
 
-| | Keys and mouse | Gamepad |
+| | Keys and mouse | Controller (Xbox names) |
 | --- | --- | --- |
-| Drive, or the trolling motor | W A S D | Left stick |
-| Pick up the rod, or go back to the wheel | F | North button |
-| Wind up and cast, reel, set the hook | Hold the mouse button or Space | South button or right trigger |
-| Lean the rod | Mouse | Left stick |
-| Twitch the lure | E or right click | West button or left trigger |
-| Troll, and stop | T | Left bumper |
-| While trolling: speed, let line out, bring it in | W and S, E, R | Left stick, west button, east button |
-| Whistle | Q | Right bumper |
-| Map, journal, tackle, photo | M, J, Tab, P | Back button for the map |
+| Drive | W A S D | RT ahead, LT astern, left stick to steer |
+| The trolling motor, with the rod in hand | W A S D | Left stick |
+| Look around | Drag | Right stick |
+| Pick up the rod, or go back to the wheel | F | Y |
+| Wind up and cast, set the hook | Hold the mouse button or Space | RT or A |
+| Reel | Hold the mouse button or Space | RT (part way is slower) or A |
+| Aim, and lean the rod | Mouse | Either stick |
+| Twitch the lure | E or right click | X or LT |
+| Reel all the way in | R | B |
+| Troll, and stop | T | X |
+| While trolling: speed, let line out, bring it in | W and S, E, R | RT and LT, RB, LB |
+| Whistle | Q | D-pad left |
+| Map, journal, tackle, photo | M, J, Tab, P | View, D-pad down, up, right |
+| Pause | Esc | Menu |
+
+In the menus: the stick or D-pad to move, A to pick, B to go back, LB and RB for the shop's pages, right stick to scroll. A and X
+step forward and back through colors and ready-made names. The prompts on screen use the names on the controller in hand (Xbox,
+PlayStation or Switch), and it rumbles for bites, jumps and a line about to break (Settings turns that off).
 
 On a phone or a tablet, there is a stick and buttons.
 
