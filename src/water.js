@@ -29,7 +29,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const FRAGMENT = `uniform sampler2D uSheet; uniform sampler2D uMap; uniform sampler2D uMirror; uniform vec2 uAt; uniform float uTime; uniform float uBoil; uniform float uPixel; uniform float uHaze;
-uniform vec3 uHazeColor; uniform vec3 uTint; uniform vec3 uSky; uniform vec3 uZenith; uniform vec3 uSun; uniform vec3 uSunColor; uniform vec3 uEye; uniform vec4 uBoat; uniform vec2 uHull; uniform vec4 uKeelA; uniform vec4 uKeelB; uniform vec4 uKeelC; uniform vec4 uKeelD; uniform vec2 uKeel; uniform vec4 uFishA; uniform vec4 uFishB; uniform vec4 uFishC;
+uniform vec3 uHazeColor; uniform vec3 uTint; uniform vec3 uSky; uniform vec3 uZenith; uniform vec3 uSun; uniform vec3 uSunColor; uniform vec3 uEye; uniform vec4 uBoat; uniform vec2 uHull; uniform sampler2D uKeel; uniform vec4 uKeelBox; uniform mat4 uAboard; uniform vec4 uFishA; uniform vec4 uFishB; uniform vec4 uFishC;
 varying vec3 vWorld; varying vec4 vMirror; varying vec3 vRight;
 ${COMMON}
 // The shape of a fish at \`f\` (x, z, heading, length; none if it has no length), seen from over it, its tail going.
@@ -42,16 +42,18 @@ float fishAt(vec2 q, vec4 f) {
   return smoothstep(0.02, -0.02, abs(v) - w);
 }
 vec2 mapAt(vec2 p) { return vec2(p.x / ${(2 * REACH.x).toFixed(1)} + 0.5, p.y / ${(2 * REACH.z).toFixed(1)} + 0.5); }
-float keel(float i) { vec4 four = i < 4.0 ? uKeelA : i < 8.0 ? uKeelB : i < 12.0 ? uKeelC : uKeelD; return four[int(mod(i, 4.0))]; }
 void main() {
   vec2 px = gl_FragCoord.xy / uPixel;
   vec3 V = normalize(uEye - vWorld);
   float dist = length(uEye - vWorld);
   vec2 q = vWorld.xz;
-  // There is no water in the boat.
-  vec2 aboard = q - uBoat.xy; aboard = vec2(aboard.x * uBoat.w - aboard.y * uBoat.z, aboard.x * uBoat.z + aboard.y * uBoat.w);
-  float along = (aboard.y / uKeel.x * 0.5 + 0.5) * 15.0;
-  if (uKeel.y > 0.0 && along > 0.0 && along < 15.0 && abs(aboard.x) < mix(keel(floor(along)), keel(floor(along) + 1.0), fract(along)) * uKeel.y - 0.02) discard;
+  // There is no water in the boat, however it leans and whatever wave it is in. (uKeelBox: half its length, the lowest and highest its shape goes, the widest it is.)
+  vec3 aboard = (uAboard * vec4(vWorld, 1.0)).xyz;
+  vec2 hull = vec2(aboard.z / uKeelBox.x * 0.5 + 0.5, (aboard.y - uKeelBox.y) / (uKeelBox.z - uKeelBox.y));
+  if (hull.x > 0.0 && hull.x < 1.0 && hull.y > 0.0) {
+    vec2 size = vec2(textureSize(uKeel, 0));
+    if (abs(aboard.x) < textureLod(uKeel, (clamp(hull, 0.0, 1.0) * (size - 1.0) + 0.5) / size, 0.0).r * uKeelBox.w - 0.02) discard;
+  }
   // The ripples: how they slope, and what foam is on them.
   vec2 s = (q - uAt) / ${SPAN.toFixed(3)} + 0.5;
   float edge = smoothstep(0.0, 0.06, min(min(s.x, s.y), min(1.0 - s.x, 1.0 - s.y)));
@@ -132,7 +134,7 @@ export function createWater(GFX, scenery) {
   const C = (r, gr, b) => new GFX.Color(r, gr, b), uniforms = {
     uSheet: { value: sheet }, uMap: { value: scenery.map }, uMirror: { value: picture }, uMirrorView: { value: new GFX.Matrix4() }, uAt: { value: new GFX.Vector2(0, 0) }, uTime: { value: 0 }, uBoil: { value: 0 }, uPixel: { value: 1 }, uHaze: { value: 0.002 },
     uHazeColor: { value: C(1, 1, 1) }, uTint: { value: C(1, 1, 1) }, uSky: { value: C(1, 1, 1) }, uZenith: { value: C(1, 1, 1) }, uSun: { value: new GFX.Vector3(0, 1, 0) }, uSunColor: { value: C(1, 1, 1) }, uEye: { value: new GFX.Vector3() },
-    uBoat: { value: new GFX.Vector4(0, 0, 0, 1) }, uHull: { value: new GFX.Vector2(1, 3) }, uKeelA: { value: new GFX.Vector4() }, uKeelB: { value: new GFX.Vector4() }, uKeelC: { value: new GFX.Vector4() }, uKeelD: { value: new GFX.Vector4() }, uKeel: { value: new GFX.Vector2(3, 1) }, uFishA: { value: new GFX.Vector4() }, uFishB: { value: new GFX.Vector4() }, uFishC: { value: new GFX.Vector4() },
+    uBoat: { value: new GFX.Vector4(0, 0, 0, 1) }, uHull: { value: new GFX.Vector2(1, 3) }, uKeel: { value: new GFX.DataTexture(new Uint8Array(4), 1, 1) }, uKeelBox: { value: new GFX.Vector4(3, -1, 1, 0) }, uAboard: { value: new GFX.Matrix4() }, uFishA: { value: new GFX.Vector4() }, uFishB: { value: new GFX.Vector4() }, uFishC: { value: new GFX.Vector4() },
   };
   const material = new GFX.ShaderMaterial({ name: 'water', uniforms, glsl: { vertex: VERTEX, fragment: FRAGMENT }, transparent: true, depthWrite: true });
   const mesh = new GFX.Mesh(g, material);
@@ -153,8 +155,15 @@ export function createWater(GFX, scenery) {
   }
   return {
     mesh, uniforms,
-    /** The boat's shape at the waterline ({ half: half its length, wide: 16 half widths, stern to bow }): there is no water in the boat. */
-    hull({ half, wide }) { uniforms.uKeel.value.x = half; ['uKeelA', 'uKeelB', 'uKeelC', 'uKeelD'].forEach((k, i) => uniforms[k].value.set(...wide.slice(i * 4, i * 4 + 4))); },
+    /** The boat's shape (skipper.js's shapeOf: `wide` its half widths, `along` from stern to bow by `up` from `low` to `high`): there is no water in the boat. */
+    hull({ along, up, half, low, high, wide }) {
+      const most = Math.max(0.01, ...wide), shape = new Uint8Array(along * up * 4);
+      wide.forEach((w, i) => { shape[i * 4] = Math.round((w / most) * 255); });
+      uniforms.uKeel.value.dispose();
+      const t = uniforms.uKeel.value = new GFX.DataTexture(shape, along, up);
+      t.magFilter = t.minFilter = GFX.LinearFilter; t.needsUpdate = true;
+      uniforms.uKeelBox.value.set(half, low, high, most);
+    },
     /** A push down (or up) on it at (x, z), `r` meters across. */
     poke(x, z, r, depth) { each(x, z, r, (o, k) => { h[o] = clamp(h[o] - depth * k, -0.42, 0.42); }); },
     froth(x, z, r, much) { each(x, z, r, (o, k) => { foam[o] = Math.min(1, Math.max(foam[o], much * k)); }); },

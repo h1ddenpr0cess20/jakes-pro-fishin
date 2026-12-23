@@ -325,7 +325,7 @@ export async function createGame({ world, skipper, camera, input, hud, sound, sa
       }
       skipper.update(dt, { aim: g.mode === 'fish' || g.mode === 'fight' || g.mode === 'land' ? g.aim : null, line: out ? { x: L.x, y: state === 'work' ? lure.group.position.y + (lure.bobber ? 0.14 : 0) : L.y, z: L.z, floor: state === 'fight' ? -0.4 : state === 'work' && L.y < -0.05 ? L.y : 0.012 } : null, slack: slackness, tension: state === 'fight' ? 0.25 + 0.75 * F.tension : state === 'work' ? (look?.state === 'take' ? 0.6 : 0.06 + wind * 0.13 + sk.jerk * 0.25) : 0, winding: wind * (out ? 1 : 0), time: g.time });
       skipper.churn(dt);
-      const u = water.uniforms; u.uBoat.value.set(b.x, b.z, Math.sin(b.heading), Math.cos(b.heading)); u.uHull.value.set(boat().info.beam * 0.52, boat().info.length * 0.5); u.uKeel.value.y = 1 - smooth(0.08, 0.4, b.plane ?? 0);
+      const u = water.uniforms; u.uBoat.value.set(b.x, b.z, Math.sin(b.heading), Math.cos(b.heading)); u.uHull.value.set(boat().info.beam * 0.52, boat().info.length * 0.5); u.uAboard.value.copy(boat().group.matrixWorld).invert();
       const D = boat().design.motor; sound.motor(g.mode === 'drive' ? Math.max(Math.abs(b.throttle), 0.05) : 0, Math.abs(b.speed), g.mode === 'drive' ? (boat().info.maxHp ? D.hp : 0) : 0);
 
       const here = placeAt(b.x, b.z);
