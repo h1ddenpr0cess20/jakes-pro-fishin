@@ -15,7 +15,7 @@ export async function createSkipper(world, save) {
   const { GFX, scene, sketch, water } = world, v = new GFX.Vector3(), q = new GFX.Matrix4();
   const jake = createShonen(GFX, { drawing: 'pencil' });
   jake.setDrawing('pencil', { pixelRatio: world.ratio });
-  let boat = null, rod = null, angling = null, lure = null, holding = null, wake = 0;
+  let roofs = { meshes: [], box: null }, boat = null, rod = null, angling = null, lure = null, holding = null, wake = 0;
   const lineMaterial = new GFX.MeshBasicMaterial({ name: 'line', color: new GFX.Color('#fbf6dc') }), line = createStrand(GFX, lineMaterial, { points: 34, radius: 0.0011, fine: 0.00065 });
   scene.add(line.mesh);
   line.mesh.visible = false;
@@ -35,10 +35,18 @@ export async function createSkipper(world, save) {
     boat.group.add(jake.group);
     if (was) boat.place(was.x, was.z, was.heading);
     s.spot = 0;
+    roofs = roofsOf(boat);
     water.hull(shapeOf(boat));
     // (Jake is drawn by his own pencil: the boat's is put on it without him.)
     boat.group.remove(jake.group); sketch.add(boat.group, { ink: 1.7 }); boat.group.add(jake.group);
     return boat;
+  }
+  /** What is over a boat's deck (a T-top, a bimini, and what is on them), and the box it is all in. */
+  function roofsOf(b) {
+    const meshes = [], box = new GFX.Box3();
+    b.group.updateMatrixWorld(true); q.copy(b.group.matrixWorld).invert();
+    b.group.traverse((o) => { if (!o.isMesh || !/^(t-top|bimini|rod holders|hardware|nav white)$/.test(o.name)) return; o.geometry.computeBoundingBox(); const own = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld).applyMatrix4(q); if (own.max.y > 1.8) { meshes.push(o); box.union(own); } });
+    return { meshes, box };
   }
   /** Half how wide a boat's hull is at the waterline, at 16 places from its stern to its bow: where there is no water. */
   function shapeOf(b) {
@@ -166,6 +174,16 @@ export async function createSkipper(world, save) {
     tip(out = new GFX.Vector3()) { return rod.tipAt(out); },
     /** Gives him `fish` to hold up (or takes it from him: null). */
     show(fish) { if (holding) boat.group.remove(holding.group); holding = fish; if (fish) boat.group.add(fish.group); },
+    /** Takes the roof off while it is between Jake and an `eye` in the world (null: puts it back). */
+    uncover(eye) {
+      if (!roofs.meshes.length) return;
+      let hidden = false;
+      if (eye) {
+        const { min, max } = roofs.box, a = toBoat(eye.x, eye.y, eye.z).toArray(), p = api.at(), c = toBoat(p.x, p.y + 1.2, p.z).toArray();
+        for (let i = 0; i <= 24 && !hidden; i++) { const [x, y, z] = a.map((w, j) => lerp(w, c[j], i / 24)); hidden = x > min.x - 0.3 && x < max.x + 0.3 && y < max.y + 0.3 && y > min.y && z > min.z - 0.3 && z < max.z + 0.3; }
+      }
+      for (const m of roofs.meshes) m.visible = !hidden;
+    },
     /** Every frame, after the boat has moved. */
     update(dt, { aim = null, line: end = null, slack = 0, tension = 0, winding = 0, time = 0 } = {}) {
       s.time = time;

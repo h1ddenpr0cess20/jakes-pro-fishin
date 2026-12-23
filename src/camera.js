@@ -3,8 +3,8 @@ import { ground } from './lake.js';
 import { clamp, lerp, smooth, toward, wrap } from './util.js';
 
 export function createCamera(world) {
-  const { GFX, camera, stage } = world, at = new GFX.Vector3(20, 3, 118), look = new GFX.Vector3(8, 1.5, 140), wantAt = new GFX.Vector3(), wantLook = new GFX.Vector3(), base = 46;
-  let yaw = 0, pitch = 0, idle = 0, fov = base, shake = 0, cut = true, far = 0;
+  const { GFX, camera, stage, scenery } = world, at = new GFX.Vector3(20, 3, 118), look = new GFX.Vector3(8, 1.5, 140), wantAt = new GFX.Vector3(), wantLook = new GFX.Vector3(), base = 46;
+  let yaw = 0, pitch = 0, idle = 0, fov = base, shake = 0, cut = true, far = 0, arm = 1;
   stage.focus = look;
   return {
     at, look,
@@ -47,9 +47,13 @@ export function createCamera(world) {
       const k = cut ? 1 : 1 - Math.exp(-rate * dt);
       // (Going fast it is carried along with the boat, so that it does not lag.)
       if (!cut && mode === 'drive') { const sn = Math.sin(b.heading) * b.speed * dt, cs = Math.cos(b.heading) * b.speed * dt; at.x += sn; at.z += cs; look.x += sn; look.z += cs; }
-      at.lerp(wantAt, k); look.lerp(wantLook, k); fov = lerp(fov, zoom, cut ? 1 : 1 - Math.exp(-2.5 * dt)); cut = false;
+      at.lerp(wantAt, k); look.lerp(wantLook, k); fov = lerp(fov, zoom, cut ? 1 : 1 - Math.exp(-2.5 * dt));
       shake = Math.max(0, shake - dt * 1.6);
-      camera.position.copy(at);
+      // Nothing solid is let in between: it comes in at once, and goes back out easily.
+      const p = skipper.at(), pivot = orbit && mode === 'orbit' ? [orbit.from.x, orbit.from.y, orbit.from.z] : [p.x, p.y + 1.5, p.z];
+      arm = scenery.solids.reach(pivot, at.toArray(), cut ? 1 : toward(arm, 1, 2.5, dt)); cut = false;
+      camera.position.set(...pivot).lerp(at, arm);
+      skipper.uncover(mode === 'drive' || mode === 'orbit' ? null : camera.position);
       if (shake) { camera.position.x += Math.sin(time * 61) * shake * 0.05; camera.position.y += Math.sin(time * 47) * shake * 0.05; }
       if (Math.abs(camera.fov - fov) > 0.02) { camera.fov = fov; camera.updateProjectionMatrix(); }
       camera.lookAt(look);

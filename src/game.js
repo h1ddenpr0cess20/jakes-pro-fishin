@@ -15,7 +15,7 @@ const PACE = 1.1;
 const THREE = 5;
 
 export async function createGame({ world, skipper, camera, input, hud, sound, save }) {
-  const { GFX, water, sketch, scene } = world, v = new GFX.Vector3();
+  const { GFX, water, sketch, scene, scenery } = world, v = new GFX.Vector3();
   const g = { mode: 'title', hour: 8.3, time: 0, classic: null, aim: Math.PI, trolling: false, tow: { ...TOW.start }, state: 'ready', power: 0, lure: { x: 0, y: 0, z: 0, vy: 0 }, fight: null, fish: null, out: 0, breath: 0, caught: 0, paused: false };
   let work = createWork(save.data.rig.lure), swing = 0, look = null, lean = 0, shadows = [], bite = null, resume = false, echoes = [], slackness = 0.3, place = placeAt(START.x, START.z), was = '', told = save.data.told, wind = 0, card = null, mile = 0;
   skipper.boat.place(START.x, START.z, START.heading);
@@ -210,6 +210,16 @@ export async function createGame({ world, skipper, camera, input, hud, sound, sa
     if (T.left <= 0 && g.mode !== 'fight' && g.mode !== 'land') { T.done = true; sound.horn(); const table = standings(1), rank = table.findIndex((r) => r.me) + 1, mine = table[rank - 1].pounds; if (rank === 1) save.data.wins++; const best = mine > save.data.best; save.data.best = Math.max(save.data.best, mine); save.keep(); g.onClassic?.({ table, rank, best }); }
   }
 
+  /** Bumped off whatever is standing in the water. Where that would put it ashore, it stays as it was. */
+  let clear = null;
+  function bump() {
+    const b = bs(), hit = scenery.solids.shove(b, boat().info);
+    if (hit > 0.4) b.hit = hit;
+    if (clear && blocked(b.x, b.z) && !blocked(clear.x, clear.z) && Math.hypot(b.x - clear.x, b.z - clear.z) < 2) { Object.assign(b, clear); b.speed = 0; }
+    clear = { x: b.x, z: b.z, heading: b.heading };
+    const { position, rotation } = boat().group; position.x = b.x; position.z = b.z; rotation.y = b.heading;
+    scenery.part(b, boat().info);
+  }
   const blocked = (x, z) => aground(x, z, boat().info.maxHp ? 0.42 : 0.2);
   function trollingMotor(dt) {
     // From the front deck: the little motor takes him the way he is looking.
@@ -222,7 +232,7 @@ export async function createGame({ world, skipper, camera, input, hud, sound, sa
   /** Water deep enough for the boat, a cast away from the middle of place `p` and nearest the open lake. */
   function berth(p) {
     let best = [START.x, START.z], least = Infinity;
-    for (let r = 13; r < 40; r += 3) for (let a = 0; a < 6.28; a += 0.26) { const x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r; if (ground(x, z) > -1.1 || blocked(x + 3, z) || blocked(x - 3, z) || blocked(x, z + 3) || blocked(x, z - 3)) continue; const c = r + Math.hypot(x, z) * 0.02; if (c < least) { least = c; best = [x, z]; } }
+    for (let r = 13; r < 40; r += 3) for (let a = 0; a < 6.28; a += 0.26) { const x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r; if (ground(x, z) > -1.1 || scenery.solids.near(x, z, 4.5) || blocked(x + 3, z) || blocked(x - 3, z) || blocked(x, z + 3) || blocked(x, z - 3)) continue; const c = r + Math.hypot(x, z) * 0.02; if (c < least) { least = c; best = [x, z]; } }
     return best;
   }
 
@@ -281,6 +291,7 @@ export async function createGame({ world, skipper, camera, input, hud, sound, sa
       }
       const hit = b.hit;
       boat().update(dt, { throttle, steer, level: (x, z) => water.level(x, z, g.time), blocked });
+      bump();
       if (b.hit && b.hit !== hit && b.hit > 0.4) { sound.bump(); input.shake(0.9, 0.4, 220); camera.kick(Math.min(1, b.hit * 0.4)); } b.hit = 0;
       if (playing && g.mode === 'fish') {
         trollingMotor(dt);

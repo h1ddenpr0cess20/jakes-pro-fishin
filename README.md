@@ -56,6 +56,7 @@ npm run dev
 - `src/jake.js`: how Jake looks and what he says
 - `src/catalog.js`: the fish, the lures and the other anglers
 - `src/lake.js`: the lake and its places
+- `src/solids.js`: what the boat bumps into and the camera stays out of
 - `src/bites.js`, `src/fight.js`, `src/trolling.js`: the rules, with nothing drawn
 - `src/game.js`: the game itself
 

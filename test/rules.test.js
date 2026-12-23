@@ -6,6 +6,7 @@ import { createFight } from '../src/fight.js';
 import { BRIDGE, OPEN_WATER, PLACES, START, aground, ground, inside, placeAt } from '../src/lake.js';
 import { PAD_ACTS, nextBox, padAxes } from '../src/pad.js';
 import { SNAG, TOW, paceFit, runDepth, strikeRate } from '../src/trolling.js';
+import { createSolids, fromHull } from '../src/solids.js';
 import { random } from '../src/util.js';
 
 test('every place is in the water, deep enough to fish, and has fish that exist', () => {
@@ -108,4 +109,19 @@ test('a controller goes from button to button the way it is pushed', () => {
   assert.equal(nextBox(all, 0, [1, 0]), 1); assert.equal(nextBox(all, 2, [1, 0]), -1); assert.equal(nextBox(all, 1, [0, 1]), 4); assert.equal(nextBox(all, 4, [0, 1]), 6); assert.equal(nextBox(all, 4, [-1, 0]), 3); assert.equal(nextBox(all, 0, [0, -1]), -1);
   const seen = new Set([0]), todo = [0]; while (todo.length) { const i = todo.pop(); for (const d of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = nextBox(all, i, d); if (n >= 0 && !seen.has(n)) { seen.add(n); todo.push(n); } } }
   assert.equal(seen.size, all.length);
+});
+
+test('a boat is stopped by what is solid, slides off it, and the camera stays out of it', () => {
+  const info = { length: 6, beam: 2.4 }, post = { x: 0, z: 10, r: 0.4, y0: -3, y1: 6 }, block = { x: 30, z: 10, w: 1.2, d: 2.8, turn: 0.3, y0: -3, y1: 6 }, S = createSolids([post, block]);
+  for (const x of [0, 0.7, 30, 31.5]) for (const heading of [0, 0.3]) {
+    const b = { x, z: 0, heading, speed: 9, slide: 0 };
+    let hit = 0;
+    for (let i = 0; i < 200; i++) { b.speed += (9 - b.speed) * 0.02; b.x += Math.sin(b.heading) * b.speed / 60; b.z += Math.cos(b.heading) * b.speed / 60; hit = Math.max(hit, S.shove(b, info)); const o = x < 10 ? post : block; if (o.r) assert.ok(fromHull(b, info, o.x, o.z) > o.r - 0.03); }
+    if (x === 0 && !heading) assert.ok(hit > 5 && b.z < 8);
+    assert.equal(S.shove({ ...b }, info), 0, 'it has come to rest outside');
+  }
+  assert.ok(S.near(0, 12, 2) && !S.near(0, 20, 2));
+  assert.equal(S.reach([10, 2, 0], [10, 3, 9]), 1);
+  const t = S.reach([30, 2, 0], [30, 3, 12]); assert.ok(t * 12 < 7.5 && t * 12 > 5, `stops before the block, ${t}`);
+  assert.equal(S.reach([30, 8, 0], [30, 9, 12]), 1, 'over the top of it is clear');
 });
