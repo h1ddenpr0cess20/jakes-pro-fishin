@@ -15,7 +15,8 @@ export function createCamera(world) {
       if (camera.aspect !== shape) { camera.aspect = shape; camera.updateProjectionMatrix(); }
       const b = skipper.boat.state, { length } = skipper.boat.info, narrow = clamp(1.35 / camera.aspect, 1, 2.1);
       if (mode !== 'fish' && mode !== 'fight') { yaw -= input.dragX * 0.005; pitch = clamp(pitch + input.dragY * 0.003, -0.25, 0.7); }
-      if (input.drag) idle = 0; else idle += dt;
+      const [turn, tilt] = input.look; if (turn || tilt) { yaw -= turn * 2.4 * dt; pitch = clamp(pitch - tilt * 1.1 * dt, -0.25, 0.7); }
+      if (input.drag || turn || tilt) idle = 0; else idle += dt;
       let rate = 5, zoom = base;
       // (Trolling, from further up and back: the boards out to the sides show, and the lines.)
       far = toward(far, mode === 'drive' && towing ? 1 : 0, 1.6, dt);
