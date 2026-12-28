@@ -11,7 +11,7 @@ const WARDROBE = ['Bass Navy', 'Terracotta', 'Bubblegum', 'Hunter Orange', 'Swam
 if (stream) document.body.classList.add('stream');
 
 async function start() {
-  const note = document.createElement('p'); strip.append(note); note.textContent = 'Launching the boats';
+  const note = strip.querySelector('p'); note.textContent = 'Launching the boats';
   function size() {
     const k = Math.min(still ? 4 : 1.5, devicePixelRatio || 1), most = still ? 1 : Math.min(1, Math.sqrt(2.4e6 / (innerWidth * innerHeight * k * k)));
     canvas.width = Math.round(innerWidth * k * most); canvas.height = Math.round(innerHeight * k * most); host.style.width = `${canvas.width}px`; host.style.height = `${canvas.height}px`;
