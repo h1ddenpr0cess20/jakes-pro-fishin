@@ -36,7 +36,7 @@ export const REEL = [
   { name: 'dawn', bars: 2, hour: 6.25, cast: [{ id: 'A', boat: 'canoe', wear: 'Bass Navy', at: NORTH, mode: 'fish' }],
     play: (c) => { fight(c, 0, wet(c, 0, [2, 7]), { pitch: 0.7 }); return { views: [ride(c, 0, [-30 + 3 * c.u, 5.5, 34], c.tall ? [-2, 6, 0] : [-13, 4.5, 0], { fov: c.tall ? 26 : 34 })] }; } },
   { name: 'string', bars: 2, hour: 6.5, cast: [{ id: 'A', boat: 'canoe', wear: 'Bass Navy', at: NORTH, mode: 'fish' }],
-    play: (c) => { const end = wet(c, 0, [-1.5, 7]); fight(c, 0, end, { pitch: 0.55 }); return { views: [ride(c, 0, [mix(3.4, 2.6, c.u), 0.55, mix(5.4, 4.6, c.u)], [-0.8, 1.0, 2.9], { fov: 50, roll: -0.12 })] }; } },
+    play: (c) => { const end = wet(c, 0, [-1.5, 7]); fight(c, 0, end, { pitch: 0.55 }); return { views: [ride(c, 0, [mix(3.4, 2.6, c.u), 0.55, mix(5.4, 4.6, c.u)], c.tall ? [0.5, 1.3, 1.4] : [-0.8, 1.0, 2.9], { fov: c.tall ? 62 : 50, roll: -0.12 })] }; } },
   // Something goes by under him, from above. It takes a while.
   { name: 'under', bars: 2, hour: 7, cast: [{ id: 'A', boat: 'canoe', wear: 'Bass Navy', at: NORTH, mode: 'fish' }],
     play: (c) => { fight(c, 0, wet(c, 0, [2, 6]), { pitch: 0.6 }); const p = c.on(0, [mix(-20, 17, c.u), 0, mix(-9, 7, c.u)]); c.shadows([[p[0], p[2], c.w[0].b.state.heading + 1.16, 17]]); return { views: [{ who: 0, at: c.on(0, [0, 24, 0]), look: c.on(0, [0, 0, 0.01]), fov: 42, roll: 0.5 + 0.25 * c.u }] }; } },
@@ -67,7 +67,7 @@ export const REEL = [
     play: (c) => ({ views: [c.tall ? ride(c, 0, [mix(0.9, -0.5, c.u), 1.5, 6.4], [0, 0.95, 1.5], { fov: 38 }) : ride(c, 0, [mix(-1.1, -0.4, c.u), 1.45, 5.7], [1.2, 1.3, 1.5], { fov: 40 })], effect: 'hall', side: 1, turn: 0.05, speed: c.b / 2, tag: { ...tag('largemouth', 14), x: 0.5, y: 0.93, foot: true } }) },
   // ———— Afternoon: nobody is in a hurry.
   { name: 'by paddle', bars: 2, hour: 13.5, cast: [{ id: 'A', boat: 'kayak', wear: 'Bubblegum', at: [COVE[0] - 9, COVE[1], PI / 2], mode: 'helm', speed: 2, throttle: 1, glide: () => 2.9 }], leaps: [0, 1, 2, 3].map((n) => ({ kind: 'trout', n, size: 1.3, at: 0.5 + n * 2, long: 1.6, from: [-0.5, 2.9], to: [-0.5, 5.6], high: 1.1 })),
-    play: (c) => ({ views: [{ who: 0, at: [COVE[0] - 1, 1.2, COVE[1] + 8], look: [COVE[0] - 1, 1.0, COVE[1]], fov: 44 }] }) },
+    play: (c) => ({ views: [{ who: 0, at: [COVE[0] - 1, 1.2, COVE[1] + 8], look: [COVE[0] - 1, 1.0, COVE[1]], fov: c.tall ? 74 : 44 }] }) },
   { name: 'winding', bars: 1, hour: 14, cast: [{ id: 'B', boat: 'center', paint: 'seafoam', wear: 'Witness Protection', at: DOCK, mode: 'fish' }],
     play: (c) => { fight(c, 0, wet(c, 0)); return { views: [hands(c, 0, -1, { fov: mix(46, 36, c.u) })] }; } },
 
@@ -101,7 +101,7 @@ export const REEL = [
 
   // ———— And off.
   { name: 'sleigh ride', bars: 2, hour: 19.2, crash: 1, cast: [{ id: 'B', boat: 'bass', wear: 'Bass Navy', at: DEEP, mode: 'fish', speed: 12, glide: () => 12 }], leaps: [0, 1, 2, 3].map((n) => ({ kind: 'largemouth', n: 'big', size: 7, at: n * 2, long: 1.9, from: [-1.5, 13], to: [1.5, 19], high: 3.4, now: n ? 0 : 0.12 })), foam: true,
-    play: (c) => { fight(c, 0, c.fish.find((f) => f.lip)?.lip ?? c.on(0, [0, 0, 16]), { pitch: 0.75 }); return { views: [c.b < 4 ? ride(c, 0, [mix(7, 5.5, c.u), 1.3, -5.5], [0.4, 2.5, 9], { fov: 66, roll: 0.10 }) : ride(c, 0, [-15, 2.2, 13], [0, 2.0, 9.5], { fov: 56, roll: -0.09 })] }; }, shots: [4] },
+    play: (c) => { fight(c, 0, c.fish.find((f) => f.lip)?.lip ?? c.on(0, [0, 0, 16]), { pitch: 0.75 }); return { views: [c.b < 4 ? ride(c, 0, [mix(7, 5.5, c.u), 1.3, -5.5], [0.4, 2.5, 9], { fov: 66, roll: 0.10 }) : c.tall ? ride(c, 0, [-8, 2.6, 27], [0, 2.4, 11.6], { fov: 66, roll: -0.09 }) : ride(c, 0, [-15, 2.2, 13], [0, 2.0, 9.5], { fov: 56, roll: -0.09 })] }; }, shots: [4] },
   { name: 'wardrobe', bars: 1, hour: 18.4, cuts: cutup(42), cast: [{ id: 'A', boat: 'jon', wear: 'Swamp', at: BASIN, mode: 'fish' }, { id: 'B', boat: 'bass', wear: 'Bass Navy', at: BASIN, mode: 'fish' }, { id: 'T', wear: 'Terracotta', at: BASIN, mode: 'fish' }],
     play: (c) => { const i = c.k % 3; for (const n of [0, 1, 2]) { c.wear(n, WEAR[(c.k * 2 + n) % 6]); fight(c, n, wet(c, n, [2.5, 8])); } return { views: [hero(c, i, -1, { at: c.on(i, [-2.1, 0.9 + c.deck(i) * 0.5, c.stand(i) + 2.9]), fov: 48 })] }; } },
   { name: 'cranking', bars: 1, hour: 18.5, cast: [{ id: 'B', boat: 'bass', wear: 'Terracotta', at: BASIN, mode: 'fish' }],
