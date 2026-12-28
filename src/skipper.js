@@ -1,4 +1,5 @@
 /** Jake, his boat, and what is in his hands: where he stands or sits, how the rod is held, and where the line goes. */
+import { mend } from './mend.js';
 import { createFish, createLure, createRod, createStrand, hang } from 'madness-engine/fishing';
 import { atHelm, lowSeat, createAngling } from 'madness-engine/people/angling';
 import { createShonen } from 'madness-engine/people/shonen';
@@ -38,7 +39,7 @@ export async function createSkipper(world, save) {
     roofs = roofsOf(boat);
     knob = knobOf(boat);
     water.hull(shapeOf(boat));
-    tuck(boat);
+    mend(GFX, boat);
     // (Jake is drawn by his own pencil: the boat's is put on it without him.)
     boat.group.remove(jake.group); sketch.add(boat.group, { ink: 1.7 }); boat.group.add(jake.group);
     return boat;
@@ -95,26 +96,6 @@ export async function createSkipper(world, save) {
     // (Over its sides it is as wide as they are at the top: a wave that high does not come in either.)
     for (let r = 1; r < up; r++) for (let i = 0; i < along; i++) wide[r * along + i] ||= wide[(r - 1) * along + i];
     return { along, up, half, low, high, wide };
-  }
-  /**
-   * Keeps the center console's liner inside its hull. Its sides are modeled three points high, and toward the bow, where the hull has a crease (its
-   * chine) that they have not, they went straight across it and out: a black patch on each side. The middle points are put just inside the crease.
-   */
-  function tuck(b) {
-    if (b.kind !== 'center') return;
-    const part = (name) => { let found = null; b.group.traverse((o) => { if (o.isMesh && o.name === name) found ??= o; }); return found?.geometry; }, side = part('hull side'), liner = part('liner');
-    if (!side || !liner) return;
-    // The crease: the lowest point of the hull's side, by how far along it is.
-    const S = side.attributes.position, L = liner.attributes.position, low = new Map(), index = liner.index.array, middle = new Map();
-    for (let i = 0; i < S.count; i++) { const z = S.getZ(i).toFixed(2), was = low.get(z); if (!was || S.getY(i) < was[2]) low.set(z, [S.getZ(i), Math.abs(S.getX(i)), S.getY(i)]); }
-    const crease = [...low.values()].sort((p, q) => p[0] - q[0]);
-    const creaseAt = (z) => { const n = crease.findIndex((p) => p[0] >= z), p = crease[Math.max(0, n - 1)], q = crease[n < 0 ? crease.length - 1 : n], t = q[0] > p[0] ? clamp((z - p[0]) / (q[0] - p[0])) : 0; return [lerp(p[1], q[1], t), lerp(p[2], q[2], t)]; };
-    // The middle points: what is right under a point of the liner's top edge.
-    for (let i = 0; i < index.length; i += 3) for (const [p, q] of [[0, 1], [1, 2], [2, 0]]) for (const [top, under] of [[index[i + p], index[i + q]], [index[i + q], index[i + p]]]) if (L.getY(top) > 0.75 && L.getY(under) < 0.75 && Math.abs(L.getZ(top) - L.getZ(under)) < 0.004) middle.set(under, Math.sign(L.getX(top)));
-    for (const [i, way] of middle) { const [x, y] = creaseAt(L.getZ(i)); if (y > L.getY(i)) L.setXYZ(i, way * Math.max(0, x - 0.05), y, L.getZ(i)); }
-    // It stopped short of the stem, too, and the lake could be seen through the hole.
-    for (let i = 0; i < L.count; i++) if (L.getZ(i) > 3.42) { if (L.getY(i) > 0.95) L.setXYZ(i, Math.sign(L.getX(i)) * 0.02, 1.0, 3.6); else L.setXYZ(i, 0, 0.86, 3.54); }
-    L.needsUpdate = true;
   }
   const redraw = () => { boat.group.remove(jake.group); const out = lines.map((t) => t.group); for (const g of out) boat.group.remove(g); sketch.refresh(boat.group); for (const g of out) boat.group.add(g); boat.group.add(jake.group); };
   function string(design = save.data.rig.rod) {
