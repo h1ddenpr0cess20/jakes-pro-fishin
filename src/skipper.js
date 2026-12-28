@@ -76,7 +76,7 @@ export async function createSkipper(world, save) {
   }
   /** Half how wide a boat's hull is, at so many places from its stern to its bow (`along`) and heights from `low` to `high` (`up`): where there is no water. */
   function shapeOf(b) {
-    const along = 48, up = 40, half = b.info.length / 2, low = -0.5, high = 1.1, wide = new Float32Array(along * up), P = [new GFX.Vector3(), new GFX.Vector3(), new GFX.Vector3()];
+    const along = 96, up = 96, half = b.info.length / 2, low = -0.5, high = 1.1, wide = new Float32Array(along * up), P = [new GFX.Vector3(), new GFX.Vector3(), new GFX.Vector3()];
     b.group.updateMatrixWorld(true); q.copy(b.group.matrixWorld).invert();
     b.group.traverse((o) => {
       if (!o.isMesh || !/^hull/.test(o.name)) return;

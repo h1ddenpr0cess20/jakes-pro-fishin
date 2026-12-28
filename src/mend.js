@@ -5,7 +5,7 @@
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v) => Math.min(1, Math.max(0, v));
 
 export function mend(GFX, b) {
-  const repairs = { center, drift, deepv }[b.kind];
+  const repairs = { center, drift, deepv, bass, kayak, canoe }[b.kind];
   if (repairs) repairs(GFX, tools(GFX, b));
 }
 
@@ -52,27 +52,76 @@ function tools(GFX, b) {
   /** Takes the two inner sides of a boat on from where they stop, short of the stem, to where they meet: `z`, and no lower than `foot`. */
   function close(inside, z, foot) {
     const last = Math.max(...along(inside, (points) => points[0]).map((p) => p[2])), rows = along(inside, (points) => Object.assign([0, 0, points[0][2]], { points })).find((p) => p[2] === last).points.sort((p, q) => p[1] - q[1]);
-    const [low, high] = [rows[0][1], rows[rows.length - 1][1]], up = (p) => lerp(foot, high, (p[1] - low) / (high - low));
-    piece('bow', inside, [...rows.slice(1).flatMap((q, i) => { const p = rows[i], face = [p, q, [0, up(q), z], [0, up(p), z]]; return [[face, [-1, 0, -0.5]], [mirrored(face), [1, 0, -0.5]]]; }), [[[-rows[0][0], rows[0][1], last], [rows[0][0], rows[0][1], last], [0, foot, z]], [0, 1, 0]]], true);
+    const [low, high] = [rows[0][1], rows[rows.length - 1][1]], up = (p) => lerp(foot, high, (p[1] - low) / (high - low)) + (p[1] === high ? 0.03 : 0), out = (p) => (p[1] === high ? [p[0] + 0.012, p[1] + 0.03, p[2]] : p), tip = (p) => (p[1] === high ? 0.014 : 0);
+    piece('bow', inside, [...rows.slice(1).flatMap((q, i) => { const p = rows[i], face = [out(p), out(q), [tip(q), up(q), z], [tip(p), up(p), z]]; return [[face, [-1, 0, -0.5]], [mirrored(face), [1, 0, -0.5]]]; }), [[[-rows[0][0], rows[0][1], last], [rows[0][0], rows[0][1], last], [0, foot, z]], [0, 1, 0]]], true);
   }
-  return { all, one, at, along, lowest, on, piece, mirrored, lay, close };
+  /** Points of an end, in the order they are joined round it. */
+  const round = (points) => { const mx = points.reduce((s, p) => s + p[0], 0) / points.length, my = points.reduce((s, p) => s + p[1], 0) / points.length; return [...points].sort((p, q) => Math.atan2(p[1] - my, p[0] - mx) - Math.atan2(q[1] - my, q[0] - mx)); };
+  /** A band from the edge of an end back over the part, `far` along the boat (a hair wider than it, so as not to flicker in it). */
+  function skirt(like, ring, far) {
+    const mx = ring.reduce((s, p) => s + p[0], 0) / ring.length, my = ring.reduce((s, p) => s + p[1], 0) / ring.length;
+    piece('stem', like, ring.map((p, i) => { const q = ring[(i + 1) % ring.length]; return [[p, q, [q[0], q[1], q[2] - far], [p[0], p[1], p[2] - far]], [(p[0] + q[0]) / 2 - mx, (p[1] + q[1]) / 2 - my, 0]]; }));
+  }
+  /** A strip down the stem, over the edges of the bottom, from `z` up to the height `top`, thinner toward it. */
+  function cutwater(bottom, z, top) {
+    const line = along(bottom, lowest).filter((p) => p[2] > z).map(([, y, z]) => [y, z, 0.018, 0.012]), [, end] = line[line.length - 1]; line.push([top - 0.025, end, 0.018, 0.009], [top, end, 0.004, 0.003]);
+    piece('stem', bottom, line.slice(1).flatMap((q, i) => { const p = line[i], face = [[0, p[0] - 0.006, p[1] + p[3]], [0, q[0] - 0.006, q[1] + q[3]], [q[2], q[0], q[1] - 0.016], [p[2], p[0], p[1] - 0.016]]; return [[face, [1, 0, 0.4]], [mirrored(face), [-1, 0, 0.4]]]; }));
+  }
+  /** Closes a part at its very end (`way`: 1 the bow, -1 the stern), where its two sides stop just short of each other: from one height to another. With a `lip`, it goes that
+   * far back over the part. (`facing`: from which side it is seen.) */
+  function seal(mesh, { way = 1, from = -Infinity, to = Infinity, lip = 0, facing = way } = {}) {
+    const P = at(mesh), rows = new Map(); let far = -Infinity;
+    for (let i = 0; i < P.count; i++) far = Math.max(far, way * P.getZ(i));
+    for (let i = 0; i < P.count; i++) if (way * P.getZ(i) > far - 0.002) { const y = P.getY(i).toFixed(3); rows.set(y, Math.max(rows.get(y) ?? 0, Math.abs(P.getX(i)))); }
+    const z = way * (far + 0.002), edge = [...rows].map(([y, x]) => [x, Math.min(to, Math.max(from, +y)), z]).sort((p, q) => p[1] - q[1]);
+    piece('stem', mesh, edge.slice(1).map((q, i) => { const p = edge[i]; return [[p, q, ...mirrored([q, p])], [0, 0, facing]]; }));
+    if (lip) skirt(mesh, round([...edge, ...mirrored(edge)]), lip * way);
+  }
+  /** A block across the boat, in the color of the part `like`. */
+  function block(like, [w, h, d], [y, z]) {
+    const m = new GFX.Mesh(new GFX.BoxGeometry(w, h, d), like.material); m.name = 'stem'; m.position.set(0, y, z); m.castShadow = like.castShadow; m.receiveShadow = like.receiveShadow; like.parent.add(m);
+  }
+  return { all, one, at, along, lowest, on, piece, mirrored, lay, close, round, skirt, seal, block, cutwater };
 }
 
-/** The wooden drift boat: its floor was torn, and its sides stopped short of the stem. */
-function drift(GFX, { all, one, lay, close }) {
-  const floor = all('floor').find((o) => !/dark/.test(o.material.name)), inside = one('inside');
+/** The wooden drift boat: its floor was torn, and its sides stopped short of the stem, inside and out. It gets a stem post, as such boats have. */
+function drift(GFX, { all, one, lay, close, block }) {
+  const gunwale = one('gunwale'), floor = all('floor').find((o) => !/dark/.test(o.material.name)), inside = one('inside');
   if (floor) lay(floor);
   if (inside) close(inside, 2.43, 0.45);
+  if (gunwale) { block(gunwale, [0.05, 0.63, 0.04], [0.73, 2.448]); block(gunwale, [0.1, 0.06, 0.07], [1.045, 2.44]); }
 }
 
-/** The deep-V: its sides stopped short of the stem. */
-function deepv(GFX, { one, close }) {
-  const inside = one('liner');
+/** The deep-V: its sides stopped short of the stem, inside and out, and so did its gunwales and the rail on them. */
+function deepv(GFX, { one, close, seal, block, cutwater }) {
+  const bottom = one('hull bottom'), inside = one('liner'), side = one('hull side'), gunwale = one('gunwale'), rail = one('rub rail');
   if (inside) close(inside, 2.73, 0.6);
+  if (bottom) cutwater(bottom, 2.4, 0.625);
+  if (side) seal(side, { to: 0.79 });
+  if (gunwale) seal(gunwale, { from: 0.78, lip: 0.02 });
+  if (rail) block(rail, [0.135, 0.04, 0.04], [0.785, 2.8]);
+}
+
+/** The bass boat: its gunwales and the rail on them stopped short of each other at the stem. */
+function bass(GFX, { one, piece, seal, block }) {
+  const gunwale = one('gunwale'), deck = one('deck'), rail = one('rub rail');
+  if (gunwale) seal(gunwale, { lip: 0.02 });
+  // (And the deck did not reach the tip: the lake was seen there.)
+  if (deck) piece('stem', deck, [[[[-0.085, 0.412, 3.03], [0.085, 0.412, 3.03], [0.05, 0.412, 3.12], [0.004, 0.412, 3.19], [-0.004, 0.412, 3.19], [-0.05, 0.412, 3.12]], [0, 1, 0]]]);
+  if (rail) block(rail, [0.064, 0.04, 0.03], [0.435, 3.197]);
+}
+
+/** The kayak and the canoe: open in a slit at both ends. */
+function kayak(GFX, { one, seal }) {
+  for (const mesh of [one('hull'), one('deck')]) if (mesh) for (const way of [1, -1]) seal(mesh, { way });
+}
+function canoe(GFX, { one, seal }) {
+  const hull = one('hull'), inside = one('inside');
+  for (const way of [1, -1]) { if (hull) seal(hull, { way, to: 0.415 }); if (inside) seal(inside, { way, facing: -way }); }
 }
 
 /** The center console. */
-function center(GFX, { all, one, at, along, lowest, on, piece, mirrored, lay }) {
+function center(GFX, { all, one, at, along, lowest, on, piece, mirrored, lay, round, skirt, cutwater }) {
   const side = one('hull side'), bottom = one('hull bottom'), liner = one('liner'), gunwale = one('gunwale'), rail = one('rub rail'), deck = one('stern deck'), seat = all('bow seat box');
   if (!side || !bottom || !liner || !gunwale || !rail || !deck) return;
   const crease = along(side, lowest), keel = along(bottom, lowest), lip = along(gunwale, lowest);
@@ -130,14 +179,12 @@ function center(GFX, { all, one, at, along, lowest, on, piece, mirrored, lay }) 
   // ———— What was left open.
   /** The points of a part at one end of it (`way`: 1 the bow, -1 the stern) on the +x side, in the order they are joined round it. */
   const end = (mesh, way) => { const P = at(mesh), far = way * 3.65, out = new Map(); for (let i = 0; i < P.count; i++) if (P.getX(i) >= 0 && Math.abs(P.getZ(i) - far) < 0.004) out.set(`${P.getX(i).toFixed(3)},${P.getY(i).toFixed(3)}`, [P.getX(i), P.getY(i), P.getZ(i) + way * 0.002]); return [...out.values()]; };
-  const round = (points) => { const mx = points.reduce((s, p) => s + p[0], 0) / points.length, my = points.reduce((s, p) => s + p[1], 0) / points.length; return [...points].sort((p, q) => Math.atan2(p[1] - my, p[0] - mx) - Math.atan2(q[1] - my, q[0] - mx)); };
   // The stem: the two sides of the hull stop short of each other, and so does what is on them.
   const nose = end(side, 1).sort((p, q) => p[1] - q[1]), brow = end(gunwale, 1).filter((p) => p[1] > 1.03).map(([x, y, z]) => [x, y, z + 0.006]);
   piece('stem', side, nose.slice(1).map((q, i) => { const p = nose[i]; return [[p, q, [-q[0], q[1], q[2]], [-p[0], p[1], p[2]]], [0, 0, 1]]; }));
-  piece('stem', gunwale, [[round([...brow, ...mirrored(brow)]), [0, 0, 1]]]);
+  piece('stem', gunwale, [[round([...brow, ...mirrored(brow)]), [0, 0, 1]]]); skirt(gunwale, round([...brow, ...mirrored(brow)]), 0.014);
   // (And down it, a cutwater: over the edges of the bottom, which did not quite meet.)
-  const wide = (p) => (p[0] > 0.9 ? 0.011 : 0.016), stem = [...keel.filter((p) => p[2] > 3.1).map(([, y, z]) => [y, z]), [0.92, 3.65]], fin = stem.slice(1).flatMap((q, i) => { const p = stem[i], face = [[0, p[0] - 0.006, p[1] + 0.012], [0, q[0] - 0.006, q[1] + 0.012], [wide(q), q[0], q[1] - 0.016], [wide(p), p[0], p[1] - 0.016]]; return [[face, [1, 0, 0.4]], [mirrored(face), [-1, 0, 0.4]]]; });
-  piece('stem', bottom, fin);
+  cutwater(bottom, 3.1, 0.93);
   const bar = new GFX.Mesh(new GFX.BoxGeometry(0.15, 0.036, 0.05), rail.material); bar.name = 'stem'; bar.position.set(0, 1.04, 3.645); bar.castShadow = rail.castShadow; bar.receiveShadow = rail.receiveShadow; rail.parent.add(bar);
   // The stern: the ends of the gunwales, and the gap between them and the deck there.
   const tail = round(end(gunwale, -1));
