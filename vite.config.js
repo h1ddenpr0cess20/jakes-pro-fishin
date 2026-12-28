@@ -13,5 +13,5 @@ export default defineConfig({
     { find: /^madness-engine\/(.+?)(\.js)?$/, replacement: `${beside}$1.js` },
   ] } : {},
   server: { fs: { allow: ['.', '..'] } },
-  build: { target: 'es2022', chunkSizeWarningLimit: 6000 },
+  build: { target: 'es2022', chunkSizeWarningLimit: 6000, rollupOptions: { input: ['index.html', 'montage.html'] } },
 });

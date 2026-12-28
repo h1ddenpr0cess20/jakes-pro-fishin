@@ -1,0 +1,14 @@
+@font-face { font-family: Brush; src: url('/fonts/brush.woff2') format('woff2'); }
+@font-face { font-family: Marker; src: url('/fonts/marker.woff2') format('woff2'); }
+:root { --paper: #f3e8cd; --ink: #2b2a3a; --navy: #27355f; --red: #c4392e; --gold: #f2c14b; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); color: var(--ink); font-family: Marker, 'Comic Sans MS', cursive; }
+#lake { position: fixed; left: 0; top: 0; visibility: hidden; pointer-events: none; }
+#page { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#strip { position: fixed; left: 0; right: 0; margin: 0 auto; width: fit-content; bottom: max(18px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; align-items: center; max-width: calc(100vw - 24px); padding: 8px 12px; background: var(--paper); border: 3px solid var(--ink); border-radius: 14px 225px 16px 255px / 255px 16px 225px 14px; box-shadow: 3px 4px 0 rgb(43 42 58 / 28%); transition: opacity .35s, translate .35s; }
+#strip.away { opacity: 0; translate: 0 24px; pointer-events: none; } .stream #strip { display: none; }
+#strip :is(button, a) { font: inherit; font-size: 16px; line-height: 1.2; padding: .45em .9em; color: var(--ink); background: #faf2dc; border: 2px solid #a8977a; border-radius: 9px 12px 8px 11px; cursor: pointer; text-decoration: none; white-space: nowrap; }
+#strip :is(button, a):hover { border-color: var(--ink); } #strip :is(button, a):focus-visible { outline: 4px solid var(--gold); outline-offset: 2px; } #strip [aria-pressed='true'] { background: var(--gold); border-color: var(--ink); } #strip .call { background: var(--red); border-color: var(--ink); color: #fff7e4; }
+#strip span[role='group'] { display: flex; gap: 5px; } #strip p { margin: 0; padding: 2px 10px; }
+.stream { cursor: none; }
+@media (prefers-reduced-motion: reduce) { #strip { transition: none; } }
