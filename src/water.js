@@ -52,7 +52,7 @@ void main() {
   vec2 hull = vec2(aboard.z / uKeelBox.x * 0.5 + 0.5, (aboard.y - uKeelBox.y) / (uKeelBox.z - uKeelBox.y));
   if (hull.x > 0.0 && hull.x < 1.0 && hull.y > 0.0) {
     vec2 size = vec2(textureSize(uKeel, 0));
-    if (abs(aboard.x) < textureLod(uKeel, (clamp(hull, 0.0, 1.0) * (size - 1.0) + 0.5) / size, 0.0).r * uKeelBox.w - 0.02) discard;
+    if (abs(aboard.x) < textureLod(uKeel, (clamp(hull, 0.0, 1.0) * (size - 1.0) + 0.5) / size, 0.0).r * uKeelBox.w - 0.007) discard;
   }
   // The ripples: how they slope, and what foam is on them.
   vec2 s = (q - uAt) / ${SPAN.toFixed(3)} + 0.5;

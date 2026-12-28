@@ -1,4 +1,5 @@
 /** Jake, his boat, and what is in his hands: where he stands or sits, how the rod is held, and where the line goes. */
+import { mend } from './mend.js';
 import { createFish, createLure, createRod, createStrand, hang } from 'madness-engine/fishing';
 import { atHelm, lowSeat, createAngling } from 'madness-engine/people/angling';
 import { createShonen } from 'madness-engine/people/shonen';
@@ -38,6 +39,7 @@ export async function createSkipper(world, save) {
     roofs = roofsOf(boat);
     knob = knobOf(boat);
     water.hull(shapeOf(boat));
+    mend(GFX, boat);
     // (Jake is drawn by his own pencil: the boat's is put on it without him.)
     boat.group.remove(jake.group); sketch.add(boat.group, { ink: 1.7 }); boat.group.add(jake.group);
     return boat;
@@ -74,7 +76,7 @@ export async function createSkipper(world, save) {
   }
   /** Half how wide a boat's hull is, at so many places from its stern to its bow (`along`) and heights from `low` to `high` (`up`): where there is no water. */
   function shapeOf(b) {
-    const along = 48, up = 40, half = b.info.length / 2, low = -0.5, high = 1.1, wide = new Float32Array(along * up), P = [new GFX.Vector3(), new GFX.Vector3(), new GFX.Vector3()];
+    const along = 96, up = 96, half = b.info.length / 2, low = -0.5, high = 1.1, wide = new Float32Array(along * up), P = [new GFX.Vector3(), new GFX.Vector3(), new GFX.Vector3()];
     b.group.updateMatrixWorld(true); q.copy(b.group.matrixWorld).invert();
     b.group.traverse((o) => {
       if (!o.isMesh || !/^hull/.test(o.name)) return;
